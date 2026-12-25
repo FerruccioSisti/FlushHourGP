@@ -3,7 +3,8 @@ import '@fontsource/atkinson-hyperlegible/latin-700.css';
 import './style.css';
 import { COURSES, DRIVERS, courseInfo, isCourse, isDriver, isKart, shortName, type CourseId, type DriverId, type KartId } from '../shared/data';
 import { CODE_CHARS, cleanName, NAME_MAX, type RaceInfo, type RoomInfo } from '../shared/protocol';
-import { cleanConfig, DEFAULT_CONFIG, fillSeats, MAX_PLAYERS, GP_RACES, racerCount, startLabel, type ConfigPatch, type RoomConfig } from '../shared/rules';
+import { cleanConfig, DEFAULT_CONFIG, fillSeats, MAX_PLAYERS, GP_RACES, racerCount, startLabel, type ConfigPatch, type RoomConfig, type StandingRow } from '../shared/rules';
+import { Gp } from '../shared/gp';
 import { loadAtlas } from './assets';
 import { playSong } from './audio';
 import { h } from './dom';
@@ -37,7 +38,8 @@ const rnd = () => Math.random();
 let screen: Screen = 'title';
 let notice = '';
 let linkCode = location.pathname.match(/^\/r\/([A-Za-z]{4})\/?$/)?.[1].toUpperCase() ?? '';
-let net: Net | null = null, room: RoomInfo | null = null, race: NetRace | null = null, soloTotal = 0, soloRows: ResultLine[] = [], busy = false;
+let net: Net | null = null, room: RoomInfo | null = null, race: NetRace | null = null, soloRows: ResultLine[] = [], busy = false;
+let soloGp = new Gp(), soloCourse: CourseId = prefs.course, soloNext: CourseId = prefs.course, soloRaced: CourseId[] = [];
 let stage: Stage;
 
 const seed = () => Math.floor(rnd() * 2 ** 32);
@@ -100,33 +102,48 @@ const pickCfg = (c: ConfigPatch) => { prefs.solo = cleanConfig(prefs.solo, c); s
 function soloScreen(): Node[] {
   const c = prefs.solo;
   return [top(h('button', { type: 'button', 'data-f': 'home', onclick: () => go('title') }, 'Back')), h('main', {},
-    h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, 'Solo'), h('p', {}, 'You against the CPUs. Works without a connection once the page has loaded.'),
-      h('h2', {}, 'Course'), coursePicker({ picked: prefs.course, onpick: (id) => { prefs.course = id; savePrefs(); render(); } }))),
+    h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, 'Solo'), h('p', {}, 'You against the CPUs over 4 races. Pick the next course after each one. Works without a connection once the page has loaded.'),
+      h('h2', {}, 'First course'), coursePicker({ picked: prefs.course, onpick: (id) => { prefs.course = id; savePrefs(); render(); } }))),
     h('section', { class: 'red' }, h('div', { class: 'in' }, h('h2', {}, 'Race settings'), configPanel(c, true, pickCfg))),
     h('section', { class: 'pale' }, h('div', { class: 'in' }, pickers(new Map(), prefs.driver, prefs.kart, c.equal, (d, k) => { if (d) prefs.driver = d; if (k) prefs.kart = k; picked = true; savePrefs(); render(); }))),
-    h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', {}, courseInfo(prefs.course).name), h('button', { type: 'button', class: 'go big', 'data-f': 'go', onclick: startSolo }, startLabel(1, c).text))))];
+    h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', {}, `${GP_RACES} races, most points wins. First up: ${courseInfo(prefs.course).name}.`), h('button', { type: 'button', class: 'go big', 'data-f': 'go', onclick: newSoloGp }, startLabel(1, c).text))))];
 }
 function pickers(taken: Map<DriverId, string>, d: DriverId, k: KartId, equal: boolean, on: (d: DriverId | null, k: KartId | null) => void): Node[] {
   return [h('h2', {}, 'Pick your driver'), h('p', {}, 'This is just who you are. In a room, each driver can only be picked once.'), driverPicker(d, taken, (x) => on(x, null)),
     h('h2', {}, 'Pick your kart'), h('p', {}, equal ? 'Equal karts is on, so everyone drives the same. Pick on looks.' : 'The kart gives you the perk, and any driver can use any kart. Two people can pick the same one.'), kartPicker(d, k, equal, (x) => on(null, x)), rideLine(d, k, equal)];
 }
-function startSolo() {
-  const c = prefs.solo, me = { driver: prefs.driver, kart: prefs.kart, name: cleanName(prefs.name || shortName(prefs.driver)), human: true };
-  const seats = fillSeats([me], DRIVERS.map((d) => d.id).filter((d) => d !== me.driver), c, rnd);
-  const view = new SoloRace({ course: prefs.course, laps: c.laps === 'course' ? courseInfo(prefs.course).laps : c.laps, cfg: c, seats, seed: seed(), lead: 3 });
+function newSoloGp() { soloGp = new Gp(); startSolo(prefs.course); }
+function startSolo(course: CourseId) {
+  const c = prefs.solo, gp = soloGp, me = { driver: prefs.driver, kart: prefs.kart, name: cleanName(prefs.name || shortName(prefs.driver)), human: true };
+  const seats = gp.seats([me], DRIVERS.map((d) => d.id).filter((d) => d !== me.driver), c, rnd);
+  const view = new SoloRace({ course, laps: c.laps === 'course' ? courseInfo(course).laps : c.laps, cfg: c, seats, seed: seed(), lead: 3 });
+  soloCourse = course; soloRaced = gp.races ? [...soloRaced, course] : [course];
   stage.start(view, { onTick: () => {
     if (!view.sim.over) return;
-    const res = view.sim.results();
-    soloTotal += res.find((r) => r.human)!.points;
-    soloRows = res.map((r, i) => ({ ...r, name: r.human ? r.name : shortName(r.driver), place: i + 1, me: r.human, total: r.human ? soloTotal : null }));
+    soloRows = gp.add(view.sim.results(), (r) => (r.human ? 'me' : undefined)).map((r, i) => ({ ...r, name: r.human ? r.name : shortName(r.driver), place: i + 1, me: r.human }));
+    // Suggest one they haven't raced yet.
+    soloNext = COURSES.find((q) => !soloRaced.includes(q.id))?.id ?? course;
     go('soloResults');
   } });
-  playSong(prefs.course);
+  playSong(course);
   go('soloRace');
 }
 function soloResults(): Node[] {
-  return [top(), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(soloRows)), h('p', {}, courseInfo(prefs.course).name), resultsTable(soloRows, 'Total')))),
-    h('div', { class: 'bar' }, h('div', { class: 'in' }, h('button', { type: 'button', class: 'big', 'data-f': 'setup', onclick: () => go('solo') }, 'Change setup'), h('button', { type: 'button', class: 'go big', 'data-f': 'again', onclick: startSolo }, 'Race again')))];
+  const gp = soloGp, { races } = gp, setup = (text: string) => h('button', { type: 'button', class: 'big', 'data-f': 'setup', onclick: () => go('solo') }, text);
+  if (gp.over) {
+    return [top(), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, finalTables(gp.standings((key) => (key === 'me' ? 1 : 0)), 1, soloCourse, soloRows)))),
+      h('div', { class: 'bar' }, h('div', { class: 'in' }, setup('Change setup'), h('button', { type: 'button', class: 'go big', 'data-f': 'again', onclick: newSoloGp }, 'New GP')))];
+  }
+  return [top(), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(soloRows)), h('p', {}, `${courseInfo(soloCourse).name}. Race ${races} of ${GP_RACES}.`), resultsTable(soloRows),
+    h('h2', {}, 'Pick the next course'), coursePicker({ picked: soloNext, onpick: (id) => { soloNext = id; render(); } })))),
+  h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', {}, `Next: ${courseInfo(soloNext).name}`), setup('End GP early'), h('button', { type: 'button', class: 'go big', 'data-f': 'next', onclick: () => startSolo(soloNext) }, nextLabel(races))))];
+}
+const nextLabel = (races: number) => (races === GP_RACES - 1 ? 'Final race' : 'Next race');
+/** Who won the GP, the leaderboard and the last race. me is your number in the rows. */
+function finalTables(rows: StandingRow[], me: number, course: CourseId, last: ResultLine[]): Node[] {
+  const w = rows[0], who = w.human ? w.name : shortName(w.driver);
+  return [h('div', { class: 'champ' }, ride(w.driver, w.kart), h('div', {}, h('h1', {}, w.member !== 0 && w.member === me ? 'You win the GP!' : `${who} wins the GP!`), h('p', {}, `${w.points} points over ${GP_RACES} races.`))),
+    standingsTable(rows, me), h('h2', {}, `Race ${GP_RACES}: ${courseInfo(course).name}`), resultsTable(last)];
 }
 const headline = (rows: ResultLine[]) => { const m = rows.find((r) => r.me); return !m ? 'Results' : m.place === 1 ? 'You win!' : `You came ${m.place}${['st', 'nd', 'rd'][m.place - 1] ?? 'th'}`; };
 
@@ -247,18 +264,17 @@ function roomResults(r: RoomInfo): Node[] {
   const host = isHost(), rows = roomRows(r);
   const s = startLabel(r.members.length, r.cfg);
   return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(rows)), h('p', {}, `${r.course ? courseInfo(r.course).name + '. ' : ''}Race ${r.races} of ${GP_RACES}.`), resultsTable(rows)))),
-    h('div', { class: 'bar' }, h('div', { class: 'in' }, host ? [h('span', {}, s.ok ? '' : s.why), h('button', { type: 'button', class: 'big', 'data-f': 'toroom', onclick: () => net!.send({ t: 'room' }) }, 'End GP early'), h('button', { type: 'button', class: 'go big', 'data-f': 'next', disabled: !s.ok, onclick: () => net!.send({ t: 'next' }) }, r.races === GP_RACES - 1 ? 'Final race' : 'Next race')]
+    h('div', { class: 'bar' }, h('div', { class: 'in' }, host ? [h('span', {}, s.ok ? '' : s.why), h('button', { type: 'button', class: 'big', 'data-f': 'toroom', onclick: () => net!.send({ t: 'room' }) }, 'End GP early'), h('button', { type: 'button', class: 'go big', 'data-f': 'next', disabled: !s.ok, onclick: () => net!.send({ t: 'next' }) }, nextLabel(r.races))]
       : h('span', {}, `Waiting for ${hostName(r)} to pick what is next.`)))];
 }
 
 /** After the last race: who won the GP, then everyone goes back to the room. */
 function finalScreen(r: RoomInfo): Node[] {
-  const { rows, endsAt } = r.final!, w = rows[0], mine = w.member !== 0 && w.member === myId(), who = w.human ? w.name : shortName(w.driver);
+  const { rows, endsAt } = r.final!;
   const line = h('span'), tick = () => { line.textContent = `Back to the room in ${Math.max(0, Math.ceil((endsAt - (net?.now() ?? 0)) / 1000))}.`; };
   tick(); clock = setInterval(tick, 200);
   return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' },
-    h('div', { class: 'champ' }, ride(w.driver, w.kart), h('div', {}, h('h1', {}, mine ? 'You win the GP!' : `${who} wins the GP!`), h('p', {}, `${w.points} points over ${GP_RACES} races.`))),
-    standingsTable(rows, myId()), h('h2', {}, `Race ${GP_RACES}: ${r.course ? courseInfo(r.course).name : ''}`), resultsTable(roomRows(r))))),
+    finalTables(rows, myId(), r.course!, roomRows(r))))),
   h('div', { class: 'bar' }, h('div', { class: 'in' }, line, isHost() ? h('button', { type: 'button', class: 'go big', 'data-f': 'toroom', onclick: () => net!.send({ t: 'room' }) }, 'Back to room') : null))];
 }
 

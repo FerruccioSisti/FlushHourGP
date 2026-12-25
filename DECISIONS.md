@@ -40,7 +40,7 @@
 - CPUs score too and can win. The same CPUs stay for all 4 races.
 - Level on points: more races won, then the better place in the last race.
 - If too few people are left during a vote, the GP waits at the last results, so a refresh doesn't lose it.
-- Solo is still single races.
+- Solo is a 4 race GP too. With nobody to vote, you pick the next course on the results screen, and it suggests one you haven't raced. The leaderboard stays up until you press a button.
 - Items can be switched off one by one in the room settings, solo too. Triples have their own switch. If everything for someone's place is off, the box gives another item that is still on.
 - Flight to Cancun is gone if you don't use it within 10 seconds of getting it. A counter shows the time left. CPUs have the same limit.
 

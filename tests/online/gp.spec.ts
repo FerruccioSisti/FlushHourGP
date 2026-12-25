@@ -14,6 +14,7 @@ test('a whole GP: an item switched off, 4 races, a winner everyone agrees on, ba
   await expect(b.locator('[data-f="item:ticket"]')).toBeDisabled();
   await a.click('[data-f="item:hair"]');
   await expect(b.locator('[data-f="item:hair"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(a.locator('[data-f="item:hair"]')).toHaveAttribute('aria-pressed', 'true');
   await a.locator('.switches').screenshot({ path: 'screenshots/gp-items-desk.png' });
   await b.locator('.switches').screenshot({ path: 'screenshots/gp-items-phone.png' });
 

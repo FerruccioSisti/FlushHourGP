@@ -68,9 +68,9 @@ export function coursePicker(o: { picked?: CourseId | null; onpick?: (c: CourseI
 }
 
 export interface ResultLine { place: number; driver: DriverId; kart: KartId; name: string; me: boolean; human: boolean; time: number | null; points: number; total: number | null }
-export function resultsTable(rows: ResultLine[], total = 'GP total') {
+export function resultsTable(rows: ResultLine[]) {
   return h('table', { class: 'results' },
-    h('thead', {}, h('tr', {}, h('th', { colspan: 2 }, 'Place'), h('th', {}, 'Racer'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num' }, 'Points'), h('th', { class: 'num' }, total))),
+    h('thead', {}, h('tr', {}, h('th', { colspan: 2 }, 'Place'), h('th', {}, 'Racer'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num' }, 'Points'), h('th', { class: 'num' }, 'GP total'))),
     h('tbody', {}, rows.map((r) => h('tr', { class: r.me ? 'me' : '' },
       h('td', { class: 'pl' }, String(r.place)), h('td', { class: 'fc' }, pic('h_' + r.driver)), h('td', { class: 'nm' }, h('b', {}, r.name), h('span', {}, r.human ? (r.name === shortName(r.driver) ? 'Player' : shortName(r.driver)) : 'CPU')),
       h('td', { class: 'num' }, r.time === null ? 'No finish' : fmt(r.time)), h('td', { class: 'num' }, '+' + r.points), h('td', { class: 'num' }, r.total === null ? '' : String(r.total))))));

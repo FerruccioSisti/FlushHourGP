@@ -24,8 +24,43 @@ test('one person against bots, start to finish, with the server unreachable', as
   await drive(p, { items: true, drift: true }); // pausing lets go of every key, so press them again
   await p.waitForSelector('table.results', { timeout: 60_000 });
   expect(await p.locator('table.results tbody tr').count()).toBe(8);
+  await expect(p.locator('main')).toContainText('Race 1 of 4');
+  await expect(p.locator('[data-f="c:jackson"]')).toHaveAttribute('aria-pressed', 'false'); // suggests a new one
+  await p.context().close();
+});
+
+test('a solo GP: 4 races against the same CPUs, then a winner, then a new one', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const p = await person(browser, 'Ana');
+  await p.goto('/');
+  await p.click('[data-f=solo]');
+  for (const k of ['c:gym', 'laps:1', 'size:4', 'item:ticket']) await p.click(`[data-f="${k}"]`);
+  await p.click('[data-f=go]');
+  const cpus = new Set<string>();
+  for (let race = 1; race <= 4; race++) {
+    if (race > 1) {
+      await p.click('[data-f="c:gym"]');
+      await expect(p.locator('[data-f=next]')).toHaveText(race === 4 ? 'Final race' : 'Next race');
+      if (race === 2) await p.screenshot({ path: 'screenshots/gp-solo-results.png', fullPage: true });
+      await p.click('[data-f=next]');
+    }
+    await p.waitForFunction(() => window.__fhgp.screen === 'soloRace');
+    expect(await p.evaluate(() => window.__fhgp.stage.view!.banned)).toEqual(['ticket']);
+    cpus.add(await p.evaluate(() => window.__fhgp.stage.view!.karts.slice(1).map((k) => k.driver + k.kart).join()));
+    await drive(p, { items: true });
+    await p.waitForSelector('table.results', { timeout: 60_000 });
+  }
+  expect(cpus.size).toBe(1);
+  const points = await p.$$eval('table.standings tbody tr', (r) => r.map((x) => Number(x.lastElementChild!.textContent)));
+  expect(points.length).toBe(4);
+  expect(points.reduce((a, b) => a + b)).toBe(4 * 45);
+  expect(await p.locator('h1').first().textContent()).toMatch(/wins? the GP!/);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.screenshot({ path: 'screenshots/gp-solo-final.png', fullPage: true });
   await p.click('[data-f=again]');
   await p.waitForFunction(() => window.__fhgp.screen === 'soloRace');
+  await p.keyboard.press('Escape'); await p.click('.leave');
+  await expect(p.locator('[data-f=go]')).toHaveText('Start 4 player race');
   await p.context().close();
 });
 

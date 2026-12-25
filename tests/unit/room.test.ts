@@ -3,6 +3,7 @@ import { decodeSnapshot, encodeSnapshot, encodeState, PROTOCOL, type ClientMsg, 
 import { NO_INPUT, isAuto } from '../../src/shared/kart';
 import { place } from '../../src/shared/track';
 import { Room, type RoomHost } from '../../src/server/room';
+import { Gp, type Score } from '../../src/shared/gp';
 import { parked, put, run, sim } from './helpers';
 
 class Fake {
@@ -112,9 +113,9 @@ describe('room', () => {
     f.say(1, { t: 'start' }); expect(f.room.phase).toBe('vote');
   });
   it('level on points: more wins is ahead, then the last race', () => {
-    const f = new Fake(); f.join(1);
-    const row = { driver: 'moe', kart: 'moe', human: true } as const, set = (o: object) => { (f.room as never as { scores: Map<string, object> }).scores = new Map(Object.entries(o)); };
-    const order = () => (f.room as never as { standings(): { name: string }[] }).standings().map((s) => s.name);
+    const g = new Gp();
+    const row = { driver: 'moe', kart: 'moe', human: true } as const, set = (o: Record<string, Score>) => { g.scores = new Map(Object.entries(o)); };
+    const order = () => g.standings(() => 0).map((s) => s.name);
     set({ a: { ...row, name: 'A', points: 30, wins: 1, last: 0 }, b: { ...row, name: 'B', points: 30, wins: 2, last: 1 }, c: { ...row, name: 'C', points: 31, wins: 0, last: 2 } });
     expect(order()).toEqual(['C', 'B', 'A']);
     set({ a: { ...row, name: 'A', points: 30, wins: 1, last: 1 }, b: { ...row, name: 'B', points: 30, wins: 1, last: 0 } });

@@ -4,7 +4,8 @@ import {
   cleanName, decodeState, encodeSnapshot, PROTOCOL, SNAP_EVERY,
   type ClientMsg, type FatalCode, type Phase, type RaceInfo, type ResultInfo, type RoomInfo, type ServerMsg,
 } from '../shared/protocol';
-import { cleanConfig, DEFAULT_CONFIG, fillSeats, GP_RACES, MAX_PLAYERS, startLabel, type RoomConfig, type Seat, type StandingRow } from '../shared/rules';
+import { cleanConfig, DEFAULT_CONFIG, MAX_PLAYERS, startLabel, type RoomConfig, type Seat } from '../shared/rules';
+import { Gp } from '../shared/gp';
 import { RoomSim } from '../shared/sim';
 
 export const VOTE_MS = 15_000;
@@ -32,8 +33,6 @@ interface Member<C> {
   id: number; tok: string; name: string; driver: DriverId; kart: KartId; ready: boolean; ping: number;
   conn: C | null; away: boolean; silent: boolean; seat: number; last: number; racer: boolean;
 }
-/** last is the place in the latest race, to settle ties. */
-interface Score extends Omit<StandingRow, 'member'> { last: number }
 interface Past { driver: DriverId; kart: KartId }
 
 export class Room<C> {
@@ -44,15 +43,12 @@ export class Room<C> {
   sim: RoomSim | null = null;
   private host = 0;
   private nextId = 1;
-  private races = 0;
+  /** Points are filed under people's tokens, so a refresh keeps them. */
+  private gp = new Gp();
   private votes = new Map<number, CourseId>();
   private voteEnd = 0;
   private course: CourseId | null = null;
   private results: ResultInfo[] | null = null;
-  /** Points in this GP. People are filed under their token, so a refresh keeps them, and CPUs under their driver. */
-  private scores = new Map<string, Score>();
-  /** The CPUs in this GP, so the same ones come back every race. */
-  private cpus: Seat[] = [];
   private finalEnd = 0;
   /** Seats of people who pressed Leave during this race, so the result still counts as theirs. */
   private leftSeats = new Map<number, string>();
@@ -77,10 +73,10 @@ export class Room<C> {
 
   info(): RoomInfo {
     return {
-      code: this.code, phase: this.phase, host: this.host, cfg: this.cfg, races: this.races, course: this.course, results: this.results,
-      members: this.members.map((m) => ({ id: m.id, name: m.name, driver: m.driver, kart: m.kart, ready: m.ready, ping: m.ping, here: m.conn !== null && !m.away, points: this.scores.get(m.tok)?.points ?? 0, racing: m.seat >= 0 })),
+      code: this.code, phase: this.phase, host: this.host, cfg: this.cfg, races: this.gp.races, course: this.course, results: this.results,
+      members: this.members.map((m) => ({ id: m.id, name: m.name, driver: m.driver, kart: m.kart, ready: m.ready, ping: m.ping, here: m.conn !== null && !m.away, points: this.gp.scores.get(m.tok)?.points ?? 0, racing: m.seat >= 0 })),
       vote: this.phase === 'vote' ? { endsAt: this.voteEnd, votes: Object.fromEntries(this.votes) } : null,
-      final: this.phase === 'final' ? { rows: this.standings(), endsAt: this.finalEnd } : null,
+      final: this.phase === 'final' ? { rows: this.gp.standings((key) => this.members.find((m) => m.tok === key)?.id ?? 0), endsAt: this.finalEnd } : null,
     };
   }
 
@@ -232,10 +228,10 @@ export class Room<C> {
   // ---- vote
 
   /** Forgets the points, ready for a new GP. */
-  private newGp() { this.races = 0; this.scores.clear(); this.cpus = []; this.results = null; this.course = null; }
+  private newGp() { this.gp = new Gp(); this.results = null; this.course = null; }
   private toLobby() { this.phase = 'lobby'; this.votes.clear(); this.io.setTimer(null); this.newGp(); this.changed(); }
   /** Between races this goes back to the last results, so the GP isn't lost because somebody refreshed. */
-  private cancelVote() { this.phase = this.races ? 'results' : 'lobby'; this.votes.clear(); this.io.setTimer(null); }
+  private cancelVote() { this.phase = this.gp.races ? 'results' : 'lobby'; this.votes.clear(); this.io.setTimer(null); }
 
   private canStart() { return startLabel(this.present.length, this.cfg); }
   private startVote(m: Member<C>) {
@@ -262,9 +258,7 @@ export class Room<C> {
     this.io.setTimer(null);
     const people = this.present, rnd = () => this.io.random();
     const seated = people.map((m, i): Seat => { m.seat = i; m.silent = false; m.last = this.io.now(); return { driver: m.driver, kart: m.kart, name: m.name, human: true }; });
-    const seats = fillSeats(seated, this.freeDrivers(), this.cfg, rnd, this.cpus);
-    // CPUs who sit one out because more people joined can still come back later.
-    for (const s of seats) if (!s.human && !this.cpus.some((c) => c.driver === s.driver)) this.cpus.push(s);
+    const seats = this.gp.seats(seated, this.freeDrivers(), this.cfg, rnd);
     this.phase = 'race'; this.course = course; this.results = null; this.votes.clear(); this.leftSeats.clear(); this.pausedAt = 0;
     this.sim = new RoomSim({ course, laps: this.cfg.laps === 'course' ? courseInfo(course).laps : this.cfg.laps, cfg: this.cfg, seats, seed: Math.floor(rnd() * 2 ** 32), lead: LEAD });
     this.goAt = this.io.now() + LEAD * 1000;
@@ -314,25 +308,13 @@ export class Room<C> {
     if (sim.over) this.endRace();
   }
 
-  /** Most points first. Ties go to whoever won more races, then whoever did better in the last one. */
-  private standings(): StandingRow[] {
-    return [...this.scores].sort(([, a], [, b]) => b.points - a.points || b.wins - a.wins || a.last - b.last)
-      .map(([key, { last: _, ...s }]) => ({ ...s, member: this.members.find((m) => m.tok === key)?.id ?? 0 }));
-  }
-
   private endRace() {
     const sim = this.sim!;
     this.setLoop(false);
-    this.races++;
-    for (const s of this.scores.values()) s.last = Infinity;
-    this.results = sim.results().map((r, i) => {
-      const m = this.members.find((q) => q.seat === r.seat), key = m?.tok ?? this.leftSeats.get(r.seat) ?? 'cpu:' + r.driver, was = this.scores.get(key);
-      const s: Score = { name: r.name, driver: r.driver, kart: r.kart, human: r.human, points: (was?.points ?? 0) + r.points, wins: (was?.wins ?? 0) + (i === 0 ? 1 : 0), last: i };
-      this.scores.set(key, s);
-      return { ...r, member: m?.id ?? 0, total: s.points };
-    });
+    const at = (r: { seat: number }) => this.members.find((q) => q.seat === r.seat);
+    this.results = this.gp.add(sim.results(), (r) => at(r)?.tok ?? this.leftSeats.get(r.seat)).map((r) => ({ ...r, member: at(r)?.id ?? 0 }));
     this.sim = null;
-    if (this.races >= GP_RACES) { this.phase = 'final'; this.finalEnd = this.io.now() + FINAL_MS; this.io.setTimer(FINAL_MS); } else this.phase = 'results';
+    if (this.gp.over) { this.phase = 'final'; this.finalEnd = this.io.now() + FINAL_MS; this.io.setTimer(FINAL_MS); } else this.phase = 'results';
     for (const m of [...this.members]) {
       m.seat = -1; m.ready = false; m.silent = false;
       if (m.conn === null) { this.past.set(m.tok, { driver: m.driver, kart: m.kart }); this.members = this.members.filter((q) => q !== m); }
