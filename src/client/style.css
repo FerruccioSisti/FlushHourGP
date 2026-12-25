@@ -15,10 +15,10 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pix
 .lab{display:block;font-size:24px;line-height:1.1}
 
 button{cursor:pointer;color:var(--ink);background:var(--white);border:3px solid var(--ink);min-height:44px;padding:8px 14px;font-size:24px;line-height:1;border-radius:0;touch-action:manipulation}
-button:hover:not(:disabled){background:#fff3c2}
+@media(hover:hover){button:hover:not(:disabled):not([aria-pressed=true]):not(.sun){background:#fff3c2}}
 button[aria-pressed=true],button.sun{background:var(--sun)}
-button.go,button.go:hover:not(:disabled){background:var(--red);color:var(--white)}
-button.go:hover:not(:disabled){background:#a81d31}
+button.go,button.go:hover:not(:disabled):not([aria-pressed=true]):not(.sun){background:var(--red);color:var(--white)}
+@media(hover:hover){button.go:hover:not(:disabled):not([aria-pressed=true]):not(.sun){background:#a81d31}}
 button.big{min-height:60px;padding:8px 22px}
 button:disabled{cursor:not-allowed;background:#77728f;color:#e6e3f2}
 button:focus-visible,input:focus-visible{outline:4px solid var(--red);outline-offset:2px}
@@ -42,8 +42,8 @@ section .in>h2:not(:first-child){margin-top:34px}
 .field input{margin-top:6px}
 .notice{background:var(--sun);color:var(--ink);border:3px solid var(--ink);padding:10px 14px;margin-bottom:18px;font-weight:700}
 .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
-.start button.go{background:var(--ink);border-color:var(--white)}
-.start button.go:hover:not(:disabled){background:#322b52}
+.start button.go,.start button.go:hover:not(:disabled):not([aria-pressed=true]):not(.sun){background:var(--ink);border-color:var(--white)}
+@media(hover:hover){.start button.go:hover:not(:disabled):not([aria-pressed=true]):not(.sun){background:#322b52}}
 .joinform{display:flex;gap:0}
 .joinform input{width:112px;text-transform:uppercase;font:24px var(--pix);border-right:0}
 .joinform input::placeholder{color:#8a86a0}
@@ -74,9 +74,9 @@ kbd{display:inline-block;font-size:24px;line-height:1.1;color:var(--ink);backgro
 .ride{display:flex;gap:18px;align-items:center;background:var(--white);border:3px solid var(--ink);padding:8px 16px 14px;margin-top:20px}
 .ride canvas{margin-top:-16px}
 
-.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:18px 26px}
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,352px),1fr));gap:18px}
 .choice .opts{display:flex;flex-wrap:wrap;margin-top:6px;padding-left:3px}
-.choice .opts button{margin:0 0 3px -3px;padding:8px 11px}
+.choice .opts button{margin:0 0 3px -3px;padding:8px 8px}
 .choice .opts button:disabled{background:#e9dfe3;color:#4b4560}
 .choice .opts button[aria-pressed=true]:disabled{background:var(--sun);color:var(--ink)}
 .slide input{appearance:none;-webkit-appearance:none;min-height:44px;border:0;background:none;padding:0;margin-top:6px}
@@ -103,7 +103,7 @@ kbd{display:inline-block;font-size:24px;line-height:1.1;color:var(--ink);backgro
 .course{display:flex;flex-direction:column;border:3px solid var(--ink);background:var(--white)}
 .course.on{background:var(--sun)}
 .course .plain{border:0;background:none;padding:0 0 12px;text-align:left;flex:1;display:flex;flex-direction:column;gap:6px}
-.course .plain:hover{background:#fff3c2}
+@media(hover:hover){.course:not(.on) .plain:hover:not(:disabled){background:#fff3c2}}
 .course .map{display:flex;justify-content:center;overflow:hidden;background:var(--ink);height:152px;margin-bottom:4px}
 .course b{font-size:24px;line-height:1}
 .course b,.course .desc,.course .boxline{padding:0 12px}
@@ -136,10 +136,12 @@ body.racing{overflow:hidden}
 .pad button{min-height:74px;padding:2px;touch-action:none;-webkit-touch-callout:none}
 .pad button:hover{background:var(--white)}
 .pad button.down{background:var(--sun)}
-.pad-left{grid-area:left}.pad-right{grid-area:right}.pad-drift{grid-area:drift}.pad-item{grid-area:item}.pad-back{grid-area:back}
+.pad-left,.pad-right{font-size:48px!important}.pad-left{grid-area:left}.pad-right{grid-area:right}.pad-drift{grid-area:drift}.pad-item{grid-area:item}.pad-back{grid-area:back}
 @media(orientation:portrait){.touch .race .screen{flex:0 0 auto;height:calc(100vw*.5625);margin-top:60px}.touch .race .menu{top:8px;right:8px}.touch .pad{margin-top:auto;padding-bottom:calc(40px + env(safe-area-inset-bottom))}.touch .pad button{min-height:100px}}
-@media(orientation:landscape){.touch .pad{position:absolute;inset:auto 0 0;display:block;padding:0;height:0}.touch .pad button{position:absolute;width:84px;min-height:72px;opacity:.85}
- .touch .pad-left{left:10px;bottom:14px}.touch .pad-right{left:102px;bottom:14px}.touch .pad-drift{right:10px;bottom:14px;}.touch .pad-item{right:102px;bottom:14px}.touch .pad-back{right:10px;bottom:94px}}
+/* Sideways phones: buttons go in the gaps either side of the picture, clear of the HUD. */
+@media(orientation:landscape){.touch .pad{--w:max(92px,calc(var(--gx,0px) - 14px));position:absolute;inset:auto 0 0;display:block;padding:0;height:0}.touch .pad button{position:absolute;width:var(--w);height:78px;min-height:0;bottom:10px}
+ .touch .pad-left,.touch .pad-right{width:calc(var(--w)/2 - 2px)!important;height:150px!important}.touch .pad-left{left:6px}.touch .pad-right{left:calc(8px + var(--w)/2)}
+ .touch .pad-drift{right:6px}.touch .pad-item{right:6px;bottom:96px!important}.touch .pad-back{right:6px;bottom:182px!important}}
 
 dialog.settings{width:min(860px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow-y:auto;border:3px solid var(--ink);background:var(--tile);color:var(--ink);padding:0 20px 24px;border-radius:0}
 dialog::backdrop{background:rgba(23,18,31,.7)}
@@ -165,7 +167,7 @@ dialog>*{margin-bottom:22px}
  .karts{grid-template-columns:repeat(2,minmax(0,1fr))}.drivers{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
  .courses{grid-template-columns:minmax(0,1fr)}
  .ride{padding:8px 10px 12px;gap:10px;flex-direction:column;text-align:center}
- .results th,.results td{padding:4px 5px;font-size:15px}.results th{font:700 14px var(--read)}.results .nm b{display:block;margin:0;line-height:1}.results .nm span{font-size:13px}.results .pl{font-size:24px;width:22px}.results .fc{width:56px}
+ .results th,.results td{padding:4px 5px;font-size:15px}.results th{font:700 14px var(--read)}.results .nm b{display:block;margin:0;font:700 16px/1.15 var(--read);overflow-wrap:anywhere}.results .nm span{font-size:13px}.results .pl{font-size:24px;width:22px}.results .fc{width:56px}
  .keys{grid-template-columns:minmax(0,1fr)}.keys>div{grid-template-columns:1fr 96px 96px}
  dialog.settings{padding:0 12px 18px}
 }

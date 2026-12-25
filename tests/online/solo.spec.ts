@@ -21,6 +21,7 @@ test('one person against bots, start to finish, with the server unreachable', as
   await p.waitForTimeout(500);
   expect(await p.evaluate(() => window.__fhgp.stage.view!.time)).toBeCloseTo(t, 1);
   await p.click('[data-f=close]');
+  await drive(p, { items: true, drift: true }); // pausing lets go of every key, so press them again
   await p.waitForSelector('table.results', { timeout: 60_000 });
   expect(await p.locator('table.results tbody tr').count()).toBe(8);
   await p.click('[data-f=again]');

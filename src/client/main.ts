@@ -19,11 +19,13 @@ const app = document.getElementById('app')!;
 
 // ---- remembered between visits
 interface Prefs { name: string; driver: DriverId; kart: KartId; course: CourseId; solo: RoomConfig }
+/** False until they have chosen: a new person gets a free driver in that driver's own kart. */
+let picked = false;
 const prefs: Prefs = { name: '', driver: 'hammoudi', kart: 'hammoudi', course: 'jackson', solo: { ...DEFAULT_CONFIG } };
 try {
   const p = JSON.parse(localStorage.getItem('fhgp-me') ?? '{}') as Partial<Prefs>;
   if (typeof p.name === 'string') prefs.name = p.name.slice(0, NAME_MAX);
-  if (isDriver(p.driver)) prefs.driver = p.driver;
+  if (isDriver(p.driver)) { prefs.driver = p.driver; picked = true; }
   if (isKart(p.kart)) prefs.kart = p.kart;
   if (isCourse(p.course)) prefs.course = p.course;
   prefs.solo = { ...cleanConfig(DEFAULT_CONFIG, p.solo), fill: true };
@@ -101,7 +103,7 @@ function soloScreen(): Node[] {
     h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, 'Solo'), h('p', {}, 'You against the CPUs. Works without a connection once the page has loaded.'),
       h('h2', {}, 'Course'), coursePicker({ picked: prefs.course, onpick: (id) => { prefs.course = id; savePrefs(); render(); } }))),
     h('section', { class: 'red' }, h('div', { class: 'in' }, h('h2', {}, 'Race settings'), configPanel(c, true, pickCfg))),
-    h('section', { class: 'pale' }, h('div', { class: 'in' }, pickers(new Map(), prefs.driver, prefs.kart, c.equal, (d, k) => { if (d) prefs.driver = d; if (k) prefs.kart = k; savePrefs(); render(); }))),
+    h('section', { class: 'pale' }, h('div', { class: 'in' }, pickers(new Map(), prefs.driver, prefs.kart, c.equal, (d, k) => { if (d) prefs.driver = d; if (k) prefs.kart = k; picked = true; savePrefs(); render(); }))),
     h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', {}, courseInfo(prefs.course).name), h('button', { type: 'button', class: 'go big', 'data-f': 'go', onclick: startSolo }, startLabel(1, c).text))))];
 }
 function pickers(taken: Map<DriverId, string>, d: DriverId, k: KartId, equal: boolean, on: (d: DriverId | null, k: KartId | null) => void): Node[] {
@@ -134,7 +136,7 @@ function raceMenu() {
   const solo = screen === 'soloRace';
   stage.paused = solo;
   setRacing(false);
-  openSettings({ resume: 'Back to the race', leave: solo ? 'Quit race' : race && race.me >= 0 ? 'Leave room (a CPU takes your kart)' : 'Leave room', onLeave: () => (solo ? go('solo') : leave()) }, () => { stage.paused = false; if (screen === 'soloRace' || screen === 'race') setRacing(true); });
+  openSettings({ title: solo ? 'Paused' : 'Menu', resume: 'Back to the race', leave: solo ? 'Quit race' : race && race.me >= 0 ? 'Leave room (a CPU takes your kart)' : 'Leave room', onLeave: () => (solo ? go('solo') : leave()) }, () => { stage.paused = false; if (screen === 'soloRace' || screen === 'race') setRacing(true); });
 }
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && (screen === 'soloRace' || screen === 'race') && !dialogOpen()) { e.preventDefault(); raceMenu(); } });
 
@@ -145,7 +147,7 @@ function raceScreen(): Node[] {
     return b;
   };
   return [h('main', { class: 'race' }, h('div', { class: 'screen' }, stage.el), h('button', { type: 'button', class: 'menu', onclick: raceMenu }, 'Menu'),
-    h('div', { class: 'pad' }, btn('left', 'Left', 'Steer left'), btn('right', 'Right', 'Steer right'), btn('drift', 'Drift'), btn('item', 'Item', 'Use item'), btn('back', 'Throw back', 'Throw item backwards')))];
+    h('div', { class: 'pad' }, btn('left', '<', 'Steer left'), btn('right', '>', 'Steer right'), btn('drift', 'Drift'), btn('item', 'Item', 'Use item'), btn('back', 'Throw back', 'Throw item backwards')))];
 }
 
 // ---- online
@@ -157,7 +159,7 @@ function join(code: string) {
   notice = '';
   history.replaceState(null, '', '/r/' + code);
   linkCode = code;
-  net = new Net(code, { name: cleanName(prefs.name), driver: prefs.driver, kart: prefs.kart }, {
+  net = new Net(code, { name: cleanName(prefs.name), ...(picked ? { driver: prefs.driver, kart: prefs.kart } : {}) }, {
     room: onRoom, race: onRace,
     events: (l) => race?.onEvents(l),
     snapshot: (b) => race?.snapshot(b),
@@ -175,7 +177,7 @@ function leave() { net?.leave(); net = null; room = null; race = null; linkCode 
 function onRoom(r: RoomInfo) {
   room = r;
   const me = r.members.find((m) => m.id === net?.id);
-  if (me) { net!.remember(me.driver, me.kart); prefs.driver = me.driver; prefs.kart = me.kart; savePrefs(); }
+  if (me) { net!.remember(me.driver, me.kart); prefs.driver = me.driver; prefs.kart = me.kart; picked = true; savePrefs(); }
   if (r.phase === 'race') return; // the race message puts us on the track
   if (race) { race = null; net!.racing = false; }
   if (screen !== 'room') go('room'); else render();
@@ -232,11 +234,11 @@ function lobbyScreen(r: RoomInfo): Node[] {
 function voteScreen(r: RoomInfo): Node[] {
   const host = isHost(), votes: Partial<Record<CourseId, DriverId[]>> = {};
   for (const [id, c] of Object.entries(r.vote!.votes)) { const m = r.members.find((q) => q.id === +id); if (m) (votes[c] ??= []).push(m.driver); }
-  const left = h('span', { class: 'count' }), tick = () => { left.textContent = String(Math.max(0, Math.ceil((r.vote!.endsAt - net!.now()) / 1000))); };
+  const left = h('span', { class: 'count' }), line = h('span'), tick = () => { const s = Math.max(0, Math.ceil((r.vote!.endsAt - (net?.now() ?? 0)) / 1000)); left.textContent = String(s); line.textContent = `Voting ends in ${s}.${host ? ' You are the host, so you can skip it and pick.' : ''}`; };
   tick(); clock = setInterval(tick, 200);
   return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('div', { class: 'codeline' }, h('div', {}, h('h1', {}, 'Vote for a course'), h('p', {}, 'One vote each. Ties are settled at random.')), left),
     coursePicker({ picked: r.vote!.votes[myId()] ?? null, votes, onpick: (c) => net!.vote(c), host: host ? (course) => net!.send({ t: 'course', course }) : undefined })))),
-  host ? h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', {}, 'You are the host, so you can skip the vote and pick.'), h('button', { type: 'button', class: 'big', 'data-f': 'back', onclick: () => net!.send({ t: 'room' }) }, 'Back to room'))) : h('span')];
+  h('div', { class: 'bar' }, h('div', { class: 'in' }, line, host ? h('button', { type: 'button', class: 'big', 'data-f': 'back', onclick: () => net!.send({ t: 'room' }) }, 'Back to room') : null))];
 }
 
 function roomResults(r: RoomInfo): Node[] {

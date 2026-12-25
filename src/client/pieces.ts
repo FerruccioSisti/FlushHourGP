@@ -89,7 +89,7 @@ export const dialogOpen = () => !!dlg?.open;
 export function closeDialog() { dlg?.close(); }
 
 /** Settings, plus race options when one is on. */
-export function openSettings(race: { resume: string; leave: string; onLeave: () => void } | null, onClose?: () => void) {
+export function openSettings(race: { title: string; resume: string; leave: string; onLeave: () => void } | null, onClose?: () => void) {
   dlg?.close();
   const d = h('dialog', { class: 'settings', 'aria-label': 'Settings' });
   dlg = d;
@@ -100,7 +100,7 @@ export function openSettings(race: { resume: string; leave: string; onLeave: () 
       oninput: (e: Event) => { settings[key] = +(e.target as HTMLInputElement).value / 100; saveSettings(); }, onchange: () => { if (key === 'sound') sfx('box'); } }));
     const set = <K extends 'cam' | 'gas' | 'calm'>(k: K) => (v: (typeof settings)[K]) => { settings[k] = v; saveSettings(); draw(); };
     d.replaceChildren(
-      h('div', { class: 'dhead' }, h('h2', {}, race ? 'Paused?' : 'Settings'), h('button', { type: 'button', class: 'go', 'data-f': 'close', onclick: () => d.close() }, race ? race.resume : 'Done')),
+      h('div', { class: 'dhead' }, h('h2', {}, race?.title ?? 'Settings'), h('button', { type: 'button', class: 'go', 'data-f': 'close', onclick: () => d.close() }, race ? race.resume : 'Done')),
       race ? h('button', { type: 'button', class: 'leave', onclick: () => { d.close(); race.onLeave(); } }, race.leave) : '',
       h('div', { class: 'cfg' }, slider('Music', 'music'), slider('Sound effects', 'sound'),
         choice('Camera', [['near', 'Close'], ['normal', 'Normal'], ['far', 'Far']], settings.cam, set('cam'), 'cam'),
