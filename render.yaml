@@ -1,0 +1,15 @@
+# Render Blueprint: one free web service runs the page, the rooms and the WebSockets.
+# Render dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: flush-hour-gp
+    runtime: node
+    plan: free
+    # The closest one to Ontario. It can't be changed after the service is made.
+    region: ohio
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

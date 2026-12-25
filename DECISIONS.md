@@ -3,16 +3,18 @@
 ## Plan
 1. Shared code (`src/shared`): track, driving, items, CPU, traffic, one `RoomSim`. Solo runs it in the browser, the server runs it for rooms.
 2. Client: port the demo's floors, sky, scenery, renderer, HUD and sounds. One renderer draws a "race view", which is either the local sim (solo) or the network view (online).
-3. Server: one Cloudflare Durable Object per room. The room logic is a plain class (`src/server/room.ts`) with no Cloudflare code in it, so it can be tested in Node and moved to another host.
+3. Server: one Node program holds every room, the page and the WebSockets. The room logic is a plain class (`src/server/room.ts`) with no hosting code in it.
 4. Bad networks, dropping out, then vote, results, settings, front views, touch, polish.
-5. Tests: rules in Vitest, online in Playwright against the built Worker.
+5. Tests: rules in Vitest, online in Playwright against the built server.
 
 ## Hosting
-- **Cloudflare, not Render.** Moertal Kombat uses Render's free service. I read it (changed nothing). Render's free plan is 0.1 CPU, 5 GB a month outbound, about a minute to wake up, and can restart at any time. I judged an 8 player race to be at risk on that and used the default from the brief. I never tested it on Render, and by the numbers measured since (0.06 ms a tick here, very roughly 0.2 GB an hour with 8 people) it would probably fit.
-- This PC has Node 22.8. The newest Wrangler and Vite need a newer Node, so the versions are pinned to the last ones that work here. Nothing was changed on your PC.
-- A room sleeps in the lobby. The free plan counts time awake, so idle lobbies cost almost nothing.
+- **Render, like Moertal Kombat.** I first built this for Cloudflare because I doubted Render's free plan could carry 8 players. Ferruccio asked for Render, to avoid another account. Measured since: a full 8 player race uses about 2% of one core on this PC, and the free plan has 10%.
+- Rooms are only in memory. The free plan has no disk, so a restart loses them.
+- The server is in Ohio, Render's closest region to Ontario.
+- Every push to `main` deploys.
+- Open pages ping the server so it doesn't fall asleep on a lobby. Hidden tabs stop after an hour, so a forgotten tab doesn't use up the free hours.
 - Empty rooms are deleted after 2 minutes. If everyone drops out mid-race, the race pauses until someone is back or the room is deleted.
-- Restarting or redeploying the server ends any race that is running. People land back in the lobby with their points.
+- Restarting or redeploying the server closes every room.
 
 ## Online
 - Your own kart runs in your browser, so steering doesn't wait for the server. The server checks the result and runs everything else: CPUs, traffic, items, hits, laps and points.

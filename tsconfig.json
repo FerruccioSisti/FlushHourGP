@@ -24,9 +24,5 @@
     "tests/unit",
     "tests/online",
     "vite.config.ts"
-  ],
-  "exclude": [
-    "src/server/index.ts",
-    "src/server/worker-runtime.d.ts"
   ]
 }

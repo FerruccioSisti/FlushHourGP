@@ -24,20 +24,15 @@ Rooms work here too, but only on this PC. To try one, open the room link in a se
 
 ## Put it online
 
-It runs on Cloudflare's free plan, so you need a free Cloudflare account.
+It runs on Render's free plan as one web service. `render.yaml` holds all the settings.
 
-```
-npx wrangler login
-npm run deploy
-```
+1. Log in at <https://dashboard.render.com>.
+2. Press **New**, then **Blueprint**.
+3. Pick the **FlushHourGP** repo and press **Connect**. If it isn't in the list, use the link there to give Render access to it on GitHub.
+4. Type any Blueprint name, leave the branch on `main`, and press **Deploy Blueprint**.
+5. Wait a few minutes until the `flush-hour-gp` service says **Live**. Its address is at the top of its page, like `https://flush-hour-gp.onrender.com`.
 
-- The first command opens your browser. Log in and press Allow.
-- The first time you deploy, Cloudflare may ask you to pick a `workers.dev` name. Pick anything.
-- When it finishes it prints the game's address, like `https://flush-hour-gp.YOURNAME.workers.dev`. A new `workers.dev` name can take a few minutes to start working.
-
-To put up a new version later, run `npm run deploy` again. Do it between races: a deploy ends any race that is running.
-
-`npm run deploy:check` does everything except the upload, and needs no account.
+To put up a new version, push to `main` on GitHub. Render does the rest. Do it when nobody is playing: a new version closes every room, and points for the night are lost.
 
 ## Share a room
 
@@ -50,7 +45,9 @@ If somebody drops out, a CPU drives their kart. Refreshing or reopening the link
 
 ## Free plan limits
 
-The free plan has daily limits on requests and on how long rooms are running. A room goes to sleep when nobody is racing, so the lobby costs almost nothing. One evening with one room should fit easily. If you ever reach a limit, rooms stop working until the next day (midnight UTC). You aren't charged.
+- The server falls asleep after 15 minutes with nobody on it. The next person to open the link waits about a minute.
+- Rooms live in the server's memory. If Render restarts it, rooms and points are gone and you make a new room. This is rare, but the free plan allows it at any time.
+- Hours and traffic are shared with everything else on your Render account. Check what you have used on the Billing page. If you run out with no card on file, Render pauses your free services until next month.
 
 ## Tests
 

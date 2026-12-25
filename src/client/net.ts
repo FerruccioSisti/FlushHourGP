@@ -41,6 +41,7 @@ export class Net {
   private pinger: ReturnType<typeof setInterval>;
   private lastPing = 0;
   private lastHeard = performance.now();
+  private hiddenAt = performance.now();
   /** While racing, the race sends the pings so the total stays at 20 messages a second. */
   racing = false;
 
@@ -48,7 +49,8 @@ export class Net {
     this.open();
     this.pinger = setInterval(() => {
       if (!this.connected) return;
-      if (!this.racing && !document.hidden) this.maybePing();
+      // Hidden tabs keep quietly pinging for an hour, so the free server doesn't fall asleep on a lobby.
+      if (document.hidden ? performance.now() - this.hiddenAt < 3_600_000 : !this.racing) this.maybePing();
       // The connection looks alive but nothing is coming through: start again.
       if (this.racing && !document.hidden && performance.now() - this.lastHeard > 4000) this.ws?.close();
     }, 1000);
@@ -56,7 +58,7 @@ export class Net {
     addEventListener('pagehide', this.bye);
     addEventListener('online', this.retryNow);
   }
-  private visible = () => { this.lastHeard = performance.now(); this.send({ t: 'away', on: document.hidden }); if (!document.hidden) this.retryNow(); };
+  private visible = () => { this.lastHeard = this.hiddenAt = performance.now(); this.send({ t: 'away', on: document.hidden }); if (!document.hidden) this.retryNow(); };
   private bye = () => this.ws?.close();
   private retryNow = () => { if (!this.connected && !this.closed && this.ws?.readyState !== WebSocket.CONNECTING) this.open(); };
 

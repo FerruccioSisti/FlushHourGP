@@ -144,12 +144,12 @@ test('bad code, missing room and old version all get a clear message', async ({ 
   await p.context().close();
 });
 
-test('a quiet lobby survives the server going to sleep', async ({ browser }) => {
+test('a quiet lobby is still there after half a minute', async ({ browser }) => {
   const { pages, code } = await room(browser, ['Ana', 'Bo']);
   await cfg(pages[0], 'laps:1', 'fill:false');
-  // Stop the pings the way hidden tabs do, long enough for the room to be put to sleep (10 s).
+  // No messages from the page at all, like hidden tabs: only the browser's own replies keep it connected.
   for (const p of pages) await p.evaluate(() => { window.__fhgp.net!.maybePing = () => false; });
-  await pages[0].waitForTimeout(13_000);
+  await pages[0].waitForTimeout(32_000);
   await cfg(pages[0], 'items:rare');
   await pages[1].waitForFunction(() => window.__fhgp.room!.cfg.items === 'rare' && window.__fhgp.room!.cfg.laps === 1 && window.__fhgp.room!.members.length === 2);
   const c = await person(browser, 'Cy');

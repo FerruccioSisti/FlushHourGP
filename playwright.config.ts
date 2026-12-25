@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 800, height: 500 } },
   webServer: {
-    // The real built Worker, with the test-only "give me this item" message switched on.
+    // The real built server, with the test-only "give me this item" message switched on.
     command: 'npm run serve:test',
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: true,

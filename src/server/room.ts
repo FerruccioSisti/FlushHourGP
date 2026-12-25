@@ -21,7 +21,6 @@ export interface RoomHost<C> {
   setLoop(on: boolean): void;
   /** Call timer() once after this many ms, or never. */
   setTimer(ms: number | null): void;
-  save(s: SavedRoom): void;
   /** True when nobody is left, so the room can be deleted later. */
   empty(on: boolean): void;
   testHooks: boolean;
@@ -31,9 +30,7 @@ interface Member<C> {
   id: number; tok: string; name: string; driver: DriverId; kart: KartId; ready: boolean; ping: number; points: number;
   conn: C | null; away: boolean; silent: boolean; seat: number; last: number; racer: boolean;
 }
-type SavedMember = Pick<Member<unknown>, 'id' | 'tok' | 'name' | 'driver' | 'kart' | 'ready' | 'points'>;
 interface Past { points: number; driver: DriverId; kart: KartId }
-export interface SavedRoom { code: string; phase: Phase; cfg: RoomConfig; host: number; nextId: number; races: number; members: SavedMember[]; past: [string, Past][]; results: ResultInfo[] | null }
 
 export class Room<C> {
   phase: Phase = 'lobby';
@@ -56,29 +53,6 @@ export class Room<C> {
 
   constructor(readonly code: string, private readonly io: RoomHost<C>) {}
 
-  // ---- saving, so a sleeping room can wake up again
-
-  save() {
-    this.io.save({
-      code: this.code, phase: this.phase, cfg: this.cfg, host: this.host, nextId: this.nextId, races: this.races, results: this.results, past: [...this.past],
-      members: this.members.map(({ id, tok, name, driver, kart, ready, points }) => ({ id, tok, name, driver, kart, ready, points })),
-    });
-  }
-  static restore<C>(s: SavedRoom, io: RoomHost<C>, conns: [C, number][]): Room<C> {
-    const r = new Room<C>(s.code, io), byId = new Map(conns.map(([c, id]) => [id, c]));
-    Object.assign(r, { cfg: s.cfg, host: s.host, nextId: s.nextId, races: s.races, results: s.results });
-    r.past = new Map(s.past);
-    r.phase = s.phase === 'results' ? 'results' : 'lobby';
-    for (const m of s.members) {
-      const conn = byId.get(m.id);
-      if (conn === undefined) r.past.set(m.tok, { points: m.points, driver: m.driver, kart: m.kart });
-      else r.members.push({ ...m, conn, ping: 0, away: false, silent: false, seat: -1, last: io.now(), racer: false });
-    }
-    r.fixHost();
-    if (s.phase === 'race' || s.phase === 'vote') { r.toastAll('The server restarted, so that race was called off. Sorry.'); r.changed(); }
-    return r;
-  }
-
   // ---- talking to people
 
   private send(m: Member<C>, msg: ServerMsg) { if (m.conn !== null) this.io.send(m.conn, JSON.stringify(msg)); }
@@ -86,7 +60,7 @@ export class Room<C> {
   private toast(m: Member<C>, msg: string) { this.send(m, { t: 'toast', msg }); }
   private toastAll(msg: string) { this.all({ t: 'toast', msg }); }
   private fatal(c: C, code: FatalCode, msg: string) { this.io.send(c, JSON.stringify({ t: 'fatal', code, msg } satisfies ServerMsg)); this.io.close(c, 4000, code); }
-  private changed() { this.save(); this.all({ t: 'room', r: this.info() }); }
+  private changed() { this.all({ t: 'room', r: this.info() }); }
   private byConn(c: C) { return this.members.find((m) => m.conn === c); }
   private get present() { return this.members.filter((m) => m.conn !== null); }
 
@@ -97,7 +71,6 @@ export class Room<C> {
       vote: this.phase === 'vote' ? { endsAt: this.voteEnd, votes: Object.fromEntries(this.votes) } : null,
     };
   }
-  memberId(c: C) { return this.byConn(c)?.id ?? 0; }
 
   message(c: C, data: string | ArrayBuffer) {
     if (typeof data !== 'string') { this.state(c, data); return; }
@@ -206,7 +179,6 @@ export class Room<C> {
       this.setLoop(false);
       this.pausedAt ||= this.io.now();
       if (this.phase === 'vote') { this.phase = 'lobby'; this.votes.clear(); this.io.setTimer(null); }
-      this.save();
       this.io.empty(true);
       return;
     }

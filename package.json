@@ -5,27 +5,27 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
-    "preview": "npm run build && vite preview",
-    "typecheck": "wrangler types --include-env=false src/server/worker-runtime.d.ts && tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
+    "build": "vite build && vite build --ssr src/server/main.ts",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:online": "playwright test",
-    "serve:test": "npm run build && wrangler dev -c dist/flush_hour_gp/wrangler.json --port 8799 --var TEST_HOOKS:1 --log-level warn",
+    "serve:test": "npm run build && node tests/tools/serve.mjs",
     "shots": "node tests/tools/shots.mjs",
-    "deploy": "npm run build && wrangler deploy",
-    "deploy:check": "npm run build && wrangler deploy --dry-run"
+    "start": "node dist/server/main.js"
   },
   "engines": {
     "node": ">=22.0.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.68.0",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
     "typescript": "5.9",
     "vite": "^6.4.6",
-    "vitest": "^3.2.7",
-    "wrangler": "^4.158.0"
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
   }
 }

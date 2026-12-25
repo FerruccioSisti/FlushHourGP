@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { decodeSnapshot, encodeSnapshot, encodeState, PROTOCOL, type ClientMsg, type ServerMsg } from '../../src/shared/protocol';
 import { NO_INPUT, isAuto } from '../../src/shared/kart';
 import { place } from '../../src/shared/track';
-import { Room, type RoomHost, type SavedRoom } from '../../src/server/room';
+import { Room, type RoomHost } from '../../src/server/room';
 import { parked, put, run, sim } from './helpers';
 
 class Fake {
-  t = 1_000_000; loop = false; timer: number | null = null; saved: SavedRoom | null = null; isEmpty = false;
+  t = 1_000_000; loop = false; timer: number | null = null; isEmpty = false;
   got = new Map<number, (ServerMsg | ArrayBuffer)[]>();
   closed: number[] = [];
   io: RoomHost<number> = {
     send: (c, d) => { if (!this.got.has(c)) this.got.set(c, []); this.got.get(c)!.push(typeof d === 'string' ? (JSON.parse(d) as ServerMsg) : d); },
     close: (c) => { this.closed.push(c); }, now: () => this.t, random: () => 0.37, setLoop: (on) => { this.loop = on; }, setTimer: (ms) => { this.timer = ms; },
-    save: (s) => { this.saved = structuredClone(s); }, empty: (on) => { this.isEmpty = on; }, testHooks: true,
+    empty: (on) => { this.isEmpty = on; }, testHooks: true,
   };
   room = new Room<number>('TEST', this.io);
   say(c: number, m: ClientMsg) { this.room.message(c, JSON.stringify(m)); }
@@ -72,16 +72,13 @@ describe('room', () => {
     f.play(0.2, [1, 2]);
     expect(f.room.sim!.karts[1].here).toBe(true);
   });
-  it('points survive leaving and coming back, and a server restart', () => {
+  it('points survive leaving and coming back', () => {
     const f = new Fake();
     f.race(2); f.play(60, [1, 2]);
     const tok = f.last(1, 'hi').tok, pts = f.room.members[0].points;
     f.room.disconnect(1);
     f.say(5, { t: 'hi', v: PROTOCOL, name: 'P1', tok });
     expect(f.room.members.find((m) => m.conn === 5)!.points).toBe(pts);
-    const again = Room.restore<number>(f.saved!, f.io, [[5, f.room.memberId(5)]]);
-    expect(again.members.map((m) => m.points)).toEqual([pts]);
-    expect(again.info().host).toBe(again.members[0].id);
   });
   it('8 players: the server tick averages well under 4 ms', () => {
     const f = new Fake();
