@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flush Hour GP</title>
+<meta name="claude:search" content="A playable pixel-art kart racing demo and design mockup. Pick one of 11 racers, drive five courses against CPU karts, and use joke items. Below the race are settings, a driver and kart picker, the item list, courses and a clickable pretend online lobby. Kart racer, retro racing game concept.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--tile:#bfe6ee;--ink:#1c1830;--white:#fff;--sun:#ffd23c;--red:#c4263c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--tile);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button{font-family:"Pixelify Sans","Courier New",monospace;line-height:1.05;margin:0}
+h2{font-size:36px;font-weight:700}h3{font-size:20px;font-weight:700}p{margin:0;max-width:66ch}
+canvas{image-rendering:pixelated;display:block}
+.in{max-width:1180px;margin:0 auto;padding:0 18px}section{padding:52px 0}section .in>p{margin:10px 0 24px}
+button{cursor:pointer;color:var(--ink);background:var(--white);border:3px solid var(--ink);min-height:44px;padding:8px 14px;font-size:18px}
+button:focus-visible{outline:4px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.race{background:var(--ink);color:var(--white);padding:18px 0 26px}
+.race h1{font-size:clamp(32px,6vw,50px);color:var(--sun)}
+.top{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:end;justify-content:space-between;margin-bottom:12px}
+#g{width:100%;aspect-ratio:384/216;background:#000;touch-action:manipulation;cursor:pointer;outline-offset:4px}
+.wrap{max-width:calc((100vh - 170px)*1.778);min-width:min(100%,560px);margin:0 auto}
+.pad{display:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px;user-select:none;-webkit-user-select:none}
+.pad button{min-height:66px;font-size:17px;padding:2px;touch-action:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.bar button[aria-pressed=true]{background:var(--sun)}.keys{margin-left:auto;font-size:15px}
+@media(pointer:coarse){.pad{display:grid}.keys{display:none}}
+</style>
+<div class="race"><div class="in"><div class="top"><h1>Flush Hour GP</h1><p>Design demo. Single player for now, against up to 7 CPUs.</p></div>
+<div class="wrap"><canvas id="g" width="384" height="216" tabindex="0" role="img" aria-label="Kart race. Press Enter to start."></canvas>
+<div class="pad" id="pad"><button data-k="left" aria-label="Steer left">Left</button><button data-k="right" aria-label="Steer right">Right</button><button data-k="drift">Drift</button><button data-k="item">Item</button><button data-k="back" aria-label="Throw item backwards">Throw back</button></div>
+<div class="bar" id="bar"><button id="mus" aria-pressed="true">Music on</button><p class="keys">Arrows or WASD to drive, hold Space to drift, E to use an item, Q to throw it behind you, Enter to start</p></div></div></div></div>
+<style>.how{padding:30px 0 34px}.how .in{display:grid;grid-template-columns:1fr 1fr;gap:26px 44px}.how h2{font-size:28px;margin-bottom:14px}.how dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:9px 16px;align-items:center}.how dd{margin:0}.how kbd{display:inline-block;font:700 17px "Pixelify Sans",monospace;background:#fff;border:3px solid var(--ink);border-bottom-width:6px;padding:1px 9px;margin-right:4px}.how ol{margin:0;padding-left:22px;display:grid;gap:8px}.how i{display:inline-block;width:15px;height:15px;border:3px solid var(--ink);vertical-align:-2px;margin-right:5px}@media(max-width:760px){.how .in{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="how"><div class="in"><div><h2>Controls</h2><dl><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake, or up and down arrows</dd><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Steer, or left and right arrows</dd><dt><kbd>Space</kbd></dt><dd>Hold while steering to drift</dd><dt><kbd>E</kbd></dt><dd>Use your item</dd><dt><kbd>Q</kbd></dt><dd>Throw it behind you</dd></dl><p style="margin-top:14px">On a phone, use the buttons under the race. The gas is automatic.</p></div>
+<div><h2>How to drift</h2><ol><li>Get up to speed, then steer into a corner and hold Space. Keep holding both.</li><li>Watch the sparks by your back wheels while it charges.<br><i style="background:#fff"></i>white: no boost yet<br><i style="background:#ffd23c"></i>yellow: small boost<br><i style="background:#ff6fae"></i>pink: big boost</li><li>Let go of Space as you leave the corner to get the boost.</li><li>Steer the other way mid-drift to open up the turn. If you stop steering, the drift ends.</li></ol></div></div></section>
+<style>.set{background:var(--red);color:var(--white);padding:26px 0 30px}.set h2{font-size:28px;margin-bottom:14px}#cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}#cfg label{display:grid;gap:5px;font-weight:700}#cfg select{font:16px "Atkinson Hyperlegible",sans-serif;min-height:44px;border:3px solid var(--ink);background:#fff;color:var(--ink);padding:0 8px;width:100%}</style>
+<section class="set"><div class="in"><h2>Race settings</h2><div id="cfg"><label for="c-cpu">CPU difficulty<select id="c-cpu"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label><label for="c-racers">Racers<select id="c-racers"><option value="2">1v1</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></label><label for="c-items">Items<select id="c-items"><option value="off">Off</option><option value="rare">Rare</option><option value="normal">Normal</option><option value="chaos">Chaos</option></select></label><label for="c-laps">Laps<select id="c-laps"><option value="course">Course default</option><option value="1">1</option><option value="3">3</option><option value="5">5</option><option value="7">7</option></select></label><label for="c-equal">Equal karts<select id="c-equal"><option value="off">Off</option><option value="on">On</option></select></label><label for="c-cam">Camera<select id="c-cam"><option value="near">Close</option><option value="normal">Normal</option><option value="far">Far</option></select></label><label for="c-gas">Auto accelerate<select id="c-gas"><option value="off">Off</option><option value="on">On</option></select></label></div></div></section>
+<style>
+.ros{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.krt{grid-template-columns:repeat(auto-fill,minmax(166px,1fr))}
+.ros button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;padding:12px 8px 12px;gap:4px}
+.krt canvas{width:156px;height:144px;max-width:100%;margin-top:-34px}.ros b{font-size:18px;line-height:1.1}.ros span{font:15px/1.35 "Atkinson Hyperlegible",sans-serif}.krt button{justify-content:flex-start}
+.ros button[aria-pressed=true],#eqb[aria-pressed=true],#leq[aria-pressed=true]{background:var(--sun)}.same span{text-decoration:line-through;opacity:.55}
+.hd{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:34px 0 8px}.hd h2{font-size:30px}
+#rb{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;background:var(--white);border:3px solid var(--ink);padding:10px 18px 14px;margin-top:20px}#ride{display:flex;gap:18px;align-items:center;flex:1 1 300px}#ride canvas{width:156px;height:144px;margin-top:-20px;flex:none}#now{background:var(--red);color:var(--white)}@media(max-width:480px){#ride canvas{width:117px;height:108px}}
+</style>
+<section><div class="in"><h2>Pick your driver</h2><p>This is just who you are. In an online room, each driver can only be picked once.</p><div class="ros" id="ros"></div>
+<div class="hd"><h2>Pick your kart</h2><button id="eqb" aria-pressed="false">Equal karts: off</button></div><p>The kart gives you the perk, and any driver can use any kart. Two people can pick the same one. Turn on equal karts and everyone drives the same, so you can pick on looks.</p><div class="ros krt" id="krt"></div>
+<div id="rb"><div id="ride"></div><button id="now">Race now</button></div></div></section>
+<style>
+.items{background:var(--sun)}.it{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 28px}
+.it div{display:grid;grid-template-columns:66px 1fr;gap:12px;align-items:center}.it canvas{justify-self:center}
+</style>
+<section class="items"><div class="in"><h2>Items</h2><p>All 13 work in the demo, and you get better ones the further back you are. Triples stay in your slot until you've used all three. Press Q to throw the money bags, blaster or crutch behind you.</p><div class="it" id="it"></div></div></section>
+<style>
+.co{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px}.co button{text-align:left;padding:0 0 14px;display:block}.co canvas{width:100%;margin-bottom:10px}.co b,.co span{display:block;padding:0 14px}.co b{font-size:22px}.co span{font:15px/1.4 "Atkinson Hyperlegible",sans-serif}
+.co button[aria-pressed=true]{background:var(--sun)}.co .bx{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:700}.co .bx canvas{width:auto;margin:0}
+</style>
+<section><div class="in"><h2>Courses</h2><p>All five are drivable, and each has its own item box. Tap one to load it.</p><div class="co" id="co"></div></div></section>
+<style>
+.lob{background:var(--ink);color:var(--white)}.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.slots div{background:#f7efe0;color:var(--ink);min-height:148px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px 4px 10px;text-align:center;line-height:1.25}.slots canvas{width:117px;height:108px;max-width:100%;object-fit:contain}.slots b{font:700 19px "Pixelify Sans",monospace}.slots .CPU{background:#b9c7d4}.slots .open{background:none;border:3px dashed #6d6890;color:#c9c5e0;justify-content:center}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin:20px 0;align-items:end}.ctl label,.ctl>div{display:grid;gap:6px;font-weight:700}.ctl select{font:16px "Atkinson Hyperlegible",sans-serif;min-height:44px;border:3px solid var(--white);padding:0 8px;background:#fff;color:var(--ink)}#fil{display:grid;grid-template-columns:1fr 1fr;gap:6px}#fil button{font-size:16px;padding:6px}#fil button[aria-pressed=true]{background:var(--sun)}#go{background:var(--red);color:var(--white);border-color:var(--white);min-height:56px;font-size:22px}#go:disabled{background:#5b5674;cursor:not-allowed}
+#lch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 30px}#lch button{position:relative;width:62px;height:66px;padding:0;display:grid;place-items:center;overflow:hidden}#lch button[aria-pressed=true]{background:var(--sun)}#lch button:disabled{background:#77728f;cursor:not-allowed}#lch button:disabled canvas{opacity:.35}#lch i{position:absolute;inset:auto 0 0;background:var(--ink);color:#fff;font:700 13px/18px "Atkinson Hyperlegible",sans-serif}#lch canvas{max-width:52px;height:auto}
+.lob ul{margin:0;padding-left:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 34px}.lob h3{margin-bottom:10px}@media(max-width:600px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="lob"><div class="in"><h2>Online lobby</h2><p>Try it as the host. The other players are pretend, so they drive like CPUs here.</p>
+<div class="slots" id="slots"></div>
+<div class="ctl"><label for="frs">Friends in the room<select id="frs"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+<div>Empty spots<div id="fil"><button data-v="1">Fill with CPUs</button><button data-v="0">Players only</button></div></div><div>Kart rules<button id="leq" aria-pressed="false">Equal karts: off</button></div><button id="go">Start race</button></div>
+<h3>Your driver</h3><div id="lch"></div>
+<h3>How rooms would work</h3>
+<ul><li>Someone makes a room and drops the link in Discord. No accounts. That person is the host.</li><li>2 to 8 racers. Only the host can start, and they don't have to wait for a full room.</li><li>The host picks fill with CPUs or players only, so a private 1v1 works just as well as a full 8.</li><li>Drivers are first come, first served. Once you pick one, it's greyed out for everyone else until you switch or leave.</li><li>Any kart is open to anyone, even if someone already has it.</li><li>The host sets equal karts, items, laps and CPU difficulty. Everyone can see the rules, and they lock when the race starts.</li><li>Everyone votes on the next course. If the host leaves, the next person in becomes host.</li><li>If someone drops out mid-race, a CPU takes over their kart and everyone sees "Sorry my internet cut out".</li></ul></div></section>
+<script src="data.js"></script><script src="game.js"></script>
+</body></html>

@@ -1,0 +1,35 @@
+{
+ "about": "8-bit loops. Decode with Web Audio, set loop=true and use loopStart/loopEnd in seconds.",
+ "tracks": {
+  "lobby": {
+   "file": "lobby.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 52.6739
+  },
+  "jackson": {
+   "file": "jackson.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 74.7541
+  },
+  "gym": {
+   "file": "gym.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 59.5769
+  },
+  "cards": {
+   "file": "cards.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 62.2959
+  },
+  "bank": {
+   "file": "bank.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 53.8333
+  },
+  "round": {
+   "file": "round.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 44.1364
+  }
+ }
+}
