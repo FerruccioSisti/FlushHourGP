@@ -10,6 +10,7 @@
     "typecheck": "wrangler types --include-env=false src/server/worker-runtime.d.ts && tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",
     "test:online": "playwright test",
+    "serve:test": "npm run build && wrangler dev -c dist/flush_hour_gp/wrangler.json --port 8799 --var TEST_HOOKS:1 --log-level warn",
     "shots": "node tests/tools/shots.mjs",
     "deploy": "npm run build && wrangler deploy",
     "deploy:check": "npm run build && wrangler deploy --dry-run"

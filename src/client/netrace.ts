@@ -6,8 +6,8 @@ import { clamp, dirAt, getTrack, place, wrap, type Track } from '../shared/track
 import type { Net } from './net';
 import { mix, mixNear, poseOf, type BoltView, type CarView, type Pose, type RaceView } from './view';
 
-/** Other karts are drawn this far in the past, so there is always a snapshot either side to blend. */
-const DELAY = 0.1;
+/** Other karts are drawn this far behind the newest snapshot, so there is always a snapshot either side to blend. */
+const BUFFER = 0.1;
 /** If the next snapshot is late, carry on in a straight line for at most this long. */
 const MAX_EXTRA = 0.2;
 
@@ -20,6 +20,12 @@ export class NetRace implements RaceView {
   time: number;
   ready = false;
   private snaps: Snapshot[] = [];
+  /** How old snapshots are when they land, and how far back we draw because of it. */
+  private lags: number[] = [];
+  private delay = 0;
+  /** What each kart looked like last frame, to hide the jump after a late burst. */
+  private seen: ({ x: number; y: number; ex: number; ey: number; ep: number } | null)[] = [];
+  private lastFrame = 0;
   private events: SimEvent[] = [];
   private prev: Pose = { x: 0, y: 0, a: 0 };
   /** Leftover from a small correction, faded out over a moment. */
@@ -60,11 +66,16 @@ export class NetRace implements RaceView {
     const s = decodeSnapshot(buf);
     if (s.karts.length !== this.karts.length || (this.last && s.time <= this.last.time)) return;
     this.snaps.push(s);
+    this.lags.push(clamp(this.time - s.time, 0, 1));
+    if (this.lags.length > 41) this.lags.shift();
+    if (this.lags.length < 6) this.delay = this.wantDelay();
     if (this.snaps.length > 40) this.snaps.shift();
     s.karts.forEach((q, i) => { const k = this.karts[i]; k.rank = q.rank; k.here = q.here; k.fin = q.fin; k.lap = q.lap; });
     if (this.me >= 0) this.syncMine(s.karts[this.me]);
     this.ready = true;
   }
+
+  private wantDelay() { return BUFFER + [...this.lags].sort((a, b) => a - b)[this.lags.length >> 1]; }
 
   private syncMine(q: KartSnap) {
     const k = this.karts[this.me];
@@ -126,6 +137,7 @@ export class NetRace implements RaceView {
     this.time += TICK;
     const err = this.target() - this.time;
     this.time += Math.abs(err) > 0.25 ? err : clamp(err, -0.002, 0.002);
+    if (this.lags.length) this.delay += clamp(this.wantDelay() - this.delay, -0.0015, 0.0015);
     if (this.ghost) { const g = this.ghost; g.t -= TICK; g.x += Math.cos(g.a) * g.v * TICK; g.y += Math.sin(g.a) * g.v * TICK; if (g.t <= 0) this.ghost = null; }
     for (const f of ['x', 'y', 'a'] as const) this.slip[f] *= 0.88;
     if (this.me < 0) {
@@ -206,7 +218,8 @@ export class NetRace implements RaceView {
   frame(alpha: number) {
     const { snaps } = this;
     if (!snaps.length) return;
-    const t = this.time + alpha * TICK - DELAY;
+    const t = this.time + alpha * TICK - this.delay, dt = clamp(t - this.lastFrame, 0, 0.1), fade = Math.exp(-dt * 9);
+    this.lastFrame = t;
     let i = snaps.length - 1;
     while (i > 0 && snaps[i].time > t) i--;
     const a = snaps[i], b = snaps[i + 1], f = b ? clamp((t - a.time) / (b.time - a.time), 0, 1) : 0, extra = b ? 0 : clamp(t - a.time, 0, MAX_EXTRA);
@@ -214,8 +227,19 @@ export class NetRace implements RaceView {
       if (n === this.me) return;
       const k = this.karts[n], z = b?.karts[n], same = z && z.ep === q.ep;
       const p: Pose = same ? mix(q, z, f) : { x: q.x + Math.cos(q.a) * q.v * extra, y: q.y + Math.sin(q.a) * q.v * extra, a: q.a };
+      // A late burst lands somewhere other than where we had guessed. Slide there instead of jumping.
+      const w = this.seen[n];
+      let ex = 0, ey = 0;
+      if (w && w.ep === q.ep) {
+        ex = w.ex; ey = w.ey;
+        const gx = w.x + Math.cos(q.a) * q.v * dt - p.x, gy = w.y + Math.sin(q.a) * q.v * dt - p.y, g = Math.hypot(gx, gy);
+        if (g > 10 && g < 300) { ex += gx; ey += gy; }
+        ex *= fade; ey *= fade;
+      }
+      this.seen[n] = { x: p.x, y: p.y, ex, ey, ep: q.ep };
+      p.x += ex; p.y += ey;
       this.poses[n] = p;
-      Object.assign(k, { x: p.x, y: p.y, a: p.a, v: q.v, prog: q.prog, off: q.off, steer: q.steer, drift: q.drift, dT: q.dT, spin: q.spin, boost: q.boost, gold: q.gold, vape: q.vape, hair: q.hair, blind: q.blind, cut: q.cut, item: q.item ? ITEM_IDS[q.item - 1] : null, uses: q.uses });
+      Object.assign(k, { ep: q.ep, x: p.x, y: p.y, a: p.a, v: q.v, prog: q.prog, off: q.off, steer: q.steer, drift: q.drift, dT: q.dT, spin: q.spin, boost: q.boost, gold: q.gold, vape: q.vape, hair: q.hair, blind: q.blind, cut: q.cut, item: q.item ? ITEM_IDS[q.item - 1] : null, uses: q.uses });
     });
     if (this.me >= 0) this.poses[this.me] = this.shown(alpha);
     this.cars = a.cars.map((q, n) => { const z = b?.cars[n], p = z && z.gen === q.gen ? mix(q, z, f) : q; return { x: p.x, y: p.y, a: p.a, bus: q.bus, img: q.img, w: q.w, gone: q.gone }; });
