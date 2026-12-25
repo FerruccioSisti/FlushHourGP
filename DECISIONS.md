@@ -8,7 +8,7 @@
 5. Tests: rules in Vitest, online in Playwright against the built Worker.
 
 ## Hosting
-- **Cloudflare, not Render.** Moertal Kombat uses Render's free service. I read it (changed nothing). Render's free plan is 0.1 CPU, 5 GB a month outbound, about a minute to wake up, and can restart at any time. An 8 player race with 20 snapshots a second would be at risk on that, so I used the default from the brief.
+- **Cloudflare, not Render.** Moertal Kombat uses Render's free service. I read it (changed nothing). Render's free plan is 0.1 CPU, 5 GB a month outbound, about a minute to wake up, and can restart at any time. I judged an 8 player race to be at risk on that and used the default from the brief. I never tested it on Render, and by the numbers measured since (0.06 ms a tick here, very roughly 0.2 GB an hour with 8 people) it would probably fit.
 - This PC has Node 22.8. The newest Wrangler and Vite need a newer Node, so the versions are pinned to the last ones that work here. Nothing was changed on your PC.
 - A room sleeps in the lobby. The free plan counts time awake, so idle lobbies cost almost nothing.
 - Empty rooms are deleted after 2 minutes. If everyone drops out mid-race, the race pauses until someone is back or the room is deleted.
@@ -18,7 +18,7 @@
 - Your own kart runs in your browser, so steering doesn't wait for the server. The server checks the result and runs everything else: CPUs, traffic, items, hits, laps and points.
 - Other karts are drawn 100 ms behind the newest update, which hides uneven connections.
 - If the server hears nothing from a racer for 3 seconds, a CPU drives until they return.
-- Leaving the lobby frees your driver at once. Your points come back if you rejoin in the same browser.
+- Leaving the lobby frees your driver at once. Your points come back if you rejoin in the same tab.
 - Room codes are 4 letters with no vowels, so they can't spell much. Names are up to 12 plain letters, numbers and simple marks.
 - The server can hand out a chosen item for tests, but only when it is started with `TEST_HOOKS`. The deployed game isn't.
 

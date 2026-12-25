@@ -46,7 +46,7 @@ To put up a new version later, run `npm run deploy` again. Do it between races: 
 3. Everyone opens the link, types a name and presses **Join room**.
 4. The host picks the settings and presses **Start**. Everyone votes for a course.
 
-If somebody drops out, a CPU drives their kart. Opening the link again in the same browser gives it back. If the host leaves, the next person becomes host.
+If somebody drops out, a CPU drives their kart. Refreshing or reopening the link in the same tab gives it back. In a new tab they join as a new person. If the host leaves, the next person becomes host.
 
 ## Free plan limits
 
