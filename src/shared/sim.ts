@@ -4,7 +4,7 @@ import {
   type DriveEnv, type Input, type Kart,
 } from './kart';
 import { makeRng, shuffle, type Rng } from './rng';
-import { FINISH_WINDOW, POINTS, type RaceSetup, type ResultRow } from './rules';
+import { FINISH_WINDOW, POINTS, SWAP_HOLD, WHEEL, type RaceSetup, type ResultRow } from './rules';
 import { checkpointAt, CHECKPOINTS, clamp, dirAt, getTrack, near, place, wrap, type Track } from './track';
 
 export const TICK = 1 / 60;
@@ -27,6 +27,7 @@ export type SimEvent =
   | { e: 'hit'; k: number; by: number; w: 'blast' | 'bag' | 'crutch' | 'car' | 'kart'; s: number; t: number }
   | { e: 'block'; k: number; t: number }
   | { e: 'item'; k: number; it: BoxItemId; t: number }
+  | { e: 'gone'; k: number; it: ItemId; t: number }
   | { e: 'use'; k: number; it: ItemId; d: 1 | -1; n: number; to: number[]; t: number }
   | { e: 'nope'; k: number; it: ItemId | null; n: number; why: 'first' | 'nobody' | 'busy'; t: number }
   | { e: 'boost'; k: number; why: 'drift' | 'pad'; t: number }
@@ -220,14 +221,20 @@ export class RoomSim {
     const mode = this.setup.cfg.items;
     if (!force && (mode === 'off' || this.rng() > (mode === 'rare' ? 0.35 : 1))) return;
     const it = force ?? this.roll(k);
+    if (!it) return;
     k.uses = it.endsWith('3') ? 3 : 1;
     k.item = it.replace('3', '') as ItemId;
-    k.roll = 0.9;
+    k.roll = WHEEL;
+    k.hold = k.item === 'ticket' ? WHEEL + SWAP_HOLD : 0;
     this.events.push({ e: 'item', k: k.i, it, t: this.time });
   }
 
-  private roll(k: Kart): BoxItemId {
-    const row = ODDS[this.oddsRow(k)], list = Object.entries(row) as [BoxItemId, number][];
+  private roll(k: Kart): BoxItemId | null {
+    const place = this.oddsRow(k), { banned } = this.setup.cfg, allowed = (row: object) => (Object.entries(row) as [BoxItemId, number][]).filter(([id]) => !banned.includes(id));
+    let list = allowed(ODDS[place]);
+    // Everything for this place is switched off: give any other item that is of use here. The vape stays last place only.
+    if (!list.length) list = Object.values(ODDS).flatMap(allowed).filter(([id]) => id !== 'vape' && (place !== 'first' || (id !== 'ticket' && id !== 'wifi')));
+    if (!list.length) return null;
     let q = this.rng() * list.reduce((a, b) => a + b[1], 0);
     for (const [id, w] of list) if ((q -= w) < 0) return id;
     return list[0][0];
@@ -380,6 +387,7 @@ export class RoomSim {
       this.events.push({ e: 'vend', k: k.i, t: this.time });
     }
     if (k.vape > 0.6 && this.rankOf(k) === 1) k.vape = 0.6; // eases off once it takes the lead
+    if (k.item === 'ticket' && k.hold <= 0) { k.item = null; k.uses = 1; this.events.push({ e: 'gone', k: k.i, it: 'ticket', t: this.time }); }
     const auto = isAuto(k);
     if (wasAuto && !auto && k.ctrl === 'net') this.teleport(k, 'auto');
 

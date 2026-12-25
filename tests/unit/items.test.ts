@@ -136,6 +136,23 @@ describe('safe karts are immune', () => {
     });
 });
 
+describe('Flight to Cancun leaves after 10 seconds', () => {
+  for (const ctrl of ['input', 'net'] as const) it(`gone if it is not used (${ctrl})`, () => {
+    const s = parked(); s.setControl(0, ctrl);
+    s.give(s.karts[0], 'ticket');
+    run(s, 10.7); expect(s.karts[0].item).toBe('ticket'); // 0.9 s of item wheel, then 10 s
+    s.drain(); run(s, 0.4); expect(s.karts[0].item).toBe(null);
+    expect(s.drain().filter((e) => e.e === 'gone')).toMatchObject([{ k: 0, it: 'ticket' }]);
+    expect(s.use(0)).toBe(false);
+  });
+  it('works right up to the end, and a later item has no limit', () => {
+    const s = parked(); put(s, 0, 100); put(s, 3, 300);
+    s.give(s.karts[0], 'ticket'); run(s, 10.7);
+    expect(s.use(0)).toBe(true); expect(s.karts[0].prog).toBeGreaterThan(250);
+    s.give(s.karts[0], 'wifi'); run(s, 20); expect(s.karts[0].item).toBe('wifi');
+  });
+});
+
 describe('no wasted items', () => {
   it('leader keeps Cancun and cut out', () => {
     const s = parked();
@@ -182,5 +199,30 @@ describe('odds', () => {
       expect(c.ticket).toBeLessThanOrEqual(1); expect(c.wifi).toBeLessThanOrEqual(1);
     }
     expect(uses).toBeGreaterThan(200);
+  });
+});
+
+describe('switched off items', () => {
+  /** Everything 4 karts get out of 400 boxes each, by place. */
+  const drops = (banned: BoxItemId[]) => {
+    const s = parked({ cfg: { items: 'normal', banned } });
+    s.step(); s.drain();
+    const got = s.karts.map(() => new Set<BoxItemId>());
+    for (let i = 0; i < 400; i++) s.karts.forEach((k) => { s.give(k); });
+    for (const e of s.drain()) if (e.e === 'item') got[e.k].add(e.it);
+    return got; // kart 3 is first, kart 0 is last
+  };
+  it('never come out of a box, and the rest still do', () => {
+    const all = drops([]), some = drops(['ticket', 'capp3']);
+    expect(all[0].has('ticket')).toBe(true);
+    for (const g of some) { expect(g.has('ticket')).toBe(false); expect(g.has('capp3')).toBe(false); }
+    expect(some[0].has('vape')).toBe(true);
+  });
+  it('every place still gets something if only one item is on, and the vape stays last place only', () => {
+    const but = (...on: BoxItemId[]) => ITEMS.map((i) => i.id).filter((id) => !on.includes(id));
+    for (const g of drops(but('capp'))) expect([...g]).toEqual(['capp']);
+    expect(drops(but('vape')).map((g) => [...g])).toEqual([['vape'], [], [], []]);
+    expect(drops(but('ticket'))[3].size).toBe(0); // no use to whoever is first
+    expect(drops(but()).every((g) => g.size === 0)).toBe(true);
   });
 });

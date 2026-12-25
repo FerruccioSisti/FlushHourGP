@@ -44,6 +44,14 @@ test('hair, cut out, golden capp, vape, triples and a refused item, between two 
   expect((await mine(a)).item).toBe('ticket');
   expect(await a.evaluate(() => window.__fhgp.stage.fx.msg)).toBe('You are already in first');
 
+  // It shows the seconds left, then it is gone, in both windows.
+  await a.screenshot({ path: 'screenshots/t-ticket.png' });
+  await a.waitForTimeout(7000);
+  expect((await mine(a)).item).toBe('ticket');
+  await a.waitForFunction(() => { const r = window.__fhgp.race!; return r.karts[r.me].item === null; }, null, { timeout: 4000 });
+  expect(await a.evaluate(() => window.__fhgp.stage.fx.msg)).toBe('Your flight left without you');
+  await b.waitForFunction(() => window.__fhgp.race!.karts[0].item === null, null, { timeout: 2000 }); // drawn slightly in the past
+
   await give(a, 'gcapp');
   await a.keyboard.press('KeyE');
   await a.waitForTimeout(400);

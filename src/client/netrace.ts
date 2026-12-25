@@ -13,6 +13,7 @@ const MAX_EXTRA = 0.2;
 
 export class NetRace implements RaceView {
   readonly course; readonly laps; readonly equal; readonly me: number;
+  get banned() { return this.info.banned; }
   readonly track: Track;
   readonly karts: Kart[];
   poses: Pose[]; cars: CarView[] = []; bolts: BoltView[] = [];

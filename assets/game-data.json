@@ -201,7 +201,7 @@
   {
    "id": "ticket",
    "name": "Flight to Cancun",
-   "desc": "Swap places with whoever is in first.",
+   "desc": "Swap places with whoever is in first. Use it within 10 seconds or it is gone.",
    "icon": "ticket",
    "uses": 1
   },

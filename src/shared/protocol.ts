@@ -1,25 +1,29 @@
 import { ITEM_IDS, type BoxItemId, type CourseId, type DriverId, type KartId } from './data';
-import type { ResultRow, RoomConfig } from './rules';
+import type { ConfigPatch, ResultRow, RoomConfig, StandingRow } from './rules';
 import { BOLT_KINDS, type BoltKind, type NetState, type RoomSim, type SimEvent } from './sim';
 import { wrap } from './track';
 
 /** Bump this whenever a message changes shape. Old tabs are told to refresh. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const SNAP_EVERY = 3; // ticks: 20 a second
 export const NAME_MAX = 12;
 export const CODE_CHARS = 'BCDFGHJKLMNPQRSTVWXZ';
 
-export type Phase = 'lobby' | 'vote' | 'race' | 'results';
+export type Phase = 'lobby' | 'vote' | 'race' | 'results' | 'final';
 export interface MemberInfo { id: number; name: string; driver: DriverId; kart: KartId; ready: boolean; ping: number; here: boolean; points: number; racing: boolean }
-export interface ResultInfo extends ResultRow { member: number; total: number | null }
+export interface ResultInfo extends ResultRow { member: number; total: number }
 export interface RoomInfo {
-  code: string; phase: Phase; host: number; cfg: RoomConfig; members: MemberInfo[]; races: number;
+  code: string; phase: Phase; host: number; cfg: RoomConfig; members: MemberInfo[];
+  /** Races finished in this GP. */
+  races: number;
   vote: { endsAt: number; votes: Record<number, CourseId> } | null;
   course: CourseId | null;
   results: ResultInfo[] | null;
+  /** The leaderboard after the last race, winner first, and when everyone goes back to the room. */
+  final: { rows: StandingRow[]; endsAt: number } | null;
 }
 export interface RaceInfo {
-  course: CourseId; laps: number; equal: boolean; seat: number;
+  course: CourseId; laps: number; equal: boolean; banned: BoxItemId[]; seat: number;
   /** Server clock at GO, in ms. */
   goAt: number;
   seats: { driver: DriverId; kart: KartId; name: string; human: boolean; here: boolean }[];
@@ -29,7 +33,7 @@ export type ClientMsg =
   | { t: 'hi'; v: number; name: string; tok?: string; driver?: DriverId; kart?: KartId }
   | { t: 'pick'; driver?: DriverId; kart?: KartId }
   | { t: 'ready'; on: boolean }
-  | { t: 'cfg'; c: Partial<RoomConfig> }
+  | { t: 'cfg'; c: ConfigPatch }
   | { t: 'start' }
   | { t: 'vote'; course: CourseId }
   | { t: 'course'; course: CourseId }

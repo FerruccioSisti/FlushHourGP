@@ -28,6 +28,7 @@ export class SoloRace implements RaceView {
   get track() { return this.sim.track; }
   get laps() { return this.sim.laps; }
   get equal() { return this.sim.equal; }
+  get banned() { return this.sim.setup.cfg.banned; }
   get karts() { return this.sim.karts; }
   get time() { return this.sim.time; }
   get windowLeft() { return this.sim.windowLeft; }

@@ -3,14 +3,14 @@ import '@fontsource/atkinson-hyperlegible/latin-700.css';
 import './style.css';
 import { COURSES, DRIVERS, courseInfo, isCourse, isDriver, isKart, shortName, type CourseId, type DriverId, type KartId } from '../shared/data';
 import { CODE_CHARS, cleanName, NAME_MAX, type RaceInfo, type RoomInfo } from '../shared/protocol';
-import { cleanConfig, DEFAULT_CONFIG, fillSeats, MAX_PLAYERS, racerCount, startLabel, type RoomConfig } from '../shared/rules';
+import { cleanConfig, DEFAULT_CONFIG, fillSeats, MAX_PLAYERS, GP_RACES, racerCount, startLabel, type ConfigPatch, type RoomConfig } from '../shared/rules';
 import { loadAtlas } from './assets';
 import { playSong } from './audio';
 import { h } from './dom';
 import { press, release, setRacing, touch } from './input';
 import { createRoom, Net, savedToken } from './net';
 import { NetRace } from './netrace';
-import { closeDialog, configPanel, coursePicker, dialogOpen, driverPicker, guide, itemList, kartPicker, openSettings, resultsTable, ride, rideLine, toast, type ResultLine } from './pieces';
+import { closeDialog, configPanel, coursePicker, dialogOpen, driverPicker, guide, itemList, kartPicker, openSettings, resultsTable, ride, rideLine, standingsTable, toast, type ResultLine } from './pieces';
 import { SoloRace } from './solo';
 import { Stage } from './stage';
 
@@ -96,7 +96,7 @@ function titleScreen(): Node[] {
 }
 
 // ---- solo
-const pickCfg = (c: Partial<RoomConfig>) => { prefs.solo = cleanConfig(prefs.solo, c); savePrefs(); render(); };
+const pickCfg = (c: ConfigPatch) => { prefs.solo = cleanConfig(prefs.solo, c); savePrefs(); render(); };
 function soloScreen(): Node[] {
   const c = prefs.solo;
   return [top(h('button', { type: 'button', 'data-f': 'home', onclick: () => go('title') }, 'Back')), h('main', {},
@@ -125,7 +125,7 @@ function startSolo() {
   go('soloRace');
 }
 function soloResults(): Node[] {
-  return [top(), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(soloRows)), h('p', {}, courseInfo(prefs.course).name), resultsTable(soloRows)))),
+  return [top(), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(soloRows)), h('p', {}, courseInfo(prefs.course).name), resultsTable(soloRows, 'Total')))),
     h('div', { class: 'bar' }, h('div', { class: 'in' }, h('button', { type: 'button', class: 'big', 'data-f': 'setup', onclick: () => go('solo') }, 'Change setup'), h('button', { type: 'button', class: 'go big', 'data-f': 'again', onclick: startSolo }, 'Race again')))];
 }
 const headline = (rows: ResultLine[]) => { const m = rows.find((r) => r.me); return !m ? 'Results' : m.place === 1 ? 'You win!' : `You came ${m.place}${['st', 'nd', 'rd'][m.place - 1] ?? 'th'}`; };
@@ -202,7 +202,7 @@ let clock: ReturnType<typeof setInterval> | undefined;
 function roomScreen(): Node[] {
   clearInterval(clock);
   const r = room!;
-  return r.phase === 'vote' ? voteScreen(r) : r.phase === 'results' && r.results ? roomResults(r) : lobbyScreen(r);
+  return r.phase === 'vote' ? voteScreen(r) : r.phase === 'results' && r.results ? roomResults(r) : r.phase === 'final' && r.final ? finalScreen(r) : lobbyScreen(r);
 }
 const leaveBtn = () => h('button', { type: 'button', 'data-f': 'leave', onclick: leave }, 'Leave');
 
@@ -218,7 +218,7 @@ function lobbyScreen(r: RoomInfo): Node[] {
   if (!me) return joiningScreen();
   const slots = r.members.map((m) => h('div', { class: 'slot' + (m.id === me.id ? ' you' : '') + (m.here ? '' : ' out') }, ride(m.driver, m.kart), h('b', {}, m.name),
     h('span', {}, [m.id === me.id ? 'You' : '', m.id === r.host ? 'Host' : ''].filter(Boolean).join(', ') || shortName(m.driver)),
-    h('span', { class: 'small' }, m.here ? h('i', { 'data-ping': m.id }, pingText(m.ping)) : 'Tabbed out', m.points ? ` ${m.points} pts` : ''), m.ready ? h('em', {}, 'Ready') : null));
+    h('span', { class: 'small' }, m.here ? h('i', { 'data-ping': m.id }, pingText(m.ping)) : 'Tabbed out'), m.ready ? h('em', {}, 'Ready') : null));
   for (let i = 0; i < cpus; i++) slots.push(h('div', { class: 'slot cpu' }, h('b', {}, 'CPU'), h('span', {}, 'Fills this spot')));
   while (slots.length < MAX_PLAYERS) slots.push(h('div', { class: 'slot open' }, h('span', {}, 'Open')));
   const taken = new Map(r.members.filter((m) => m.id !== me.id).map((m) => [m.driver, m.name]));
@@ -226,7 +226,7 @@ function lobbyScreen(r: RoomInfo): Node[] {
     h('section', { class: 'dark' }, h('div', { class: 'in' }, h('div', { class: 'codeline' }, h('div', {}, h('span', { class: 'lab' }, 'Room code'), h('h1', { class: 'code' }, r.code)), h('button', { type: 'button', class: 'big sun', 'data-f': 'copy', onclick: copyLink }, 'Copy link')), h('div', { class: 'slots' }, slots))),
     h('section', { class: 'red' }, h('div', { class: 'in' }, h('h2', {}, 'Race settings'), h('p', {}, host ? 'You are the host, so these are yours to change. Everyone can see them.' : `Only the host can change these.`), configPanel(r.cfg, false, host ? (c) => net!.send({ t: 'cfg', c }) : null))),
     h('section', { class: 'pale' }, h('div', { class: 'in' }, pickers(taken, me.driver, me.kart, r.cfg.equal, (driver, kart) => net!.send({ t: 'pick', driver: driver ?? undefined, kart: kart ?? undefined }))))),
-  h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', { id: 'why' }, host ? s.why : `Waiting for ${r.members.find((m) => m.id === r.host)?.name ?? 'the host'} to start.`),
+  h('div', { class: 'bar' }, h('div', { class: 'in' }, h('span', { id: 'why' }, host ? s.why + (s.ok ? ` ${GP_RACES} races, most points wins.` : '') : `Waiting for ${hostName(r)} to start.`),
     h('button', { type: 'button', class: 'big', 'data-f': 'ready', 'aria-pressed': String(me.ready), onclick: () => net!.send({ t: 'ready', on: !me.ready }) }, me.ready ? 'Ready!' : 'Ready?'),
     host ? h('button', { type: 'button', class: 'go big', 'data-f': 'startrace', disabled: !s.ok, 'aria-describedby': 'why', onclick: () => net!.send({ t: 'start' }) }, s.text) : null))];
 }
@@ -236,17 +236,30 @@ function voteScreen(r: RoomInfo): Node[] {
   for (const [id, c] of Object.entries(r.vote!.votes)) { const m = r.members.find((q) => q.id === +id); if (m) (votes[c] ??= []).push(m.driver); }
   const left = h('span', { class: 'count' }), line = h('span'), tick = () => { const s = Math.max(0, Math.ceil((r.vote!.endsAt - (net?.now() ?? 0)) / 1000)); left.textContent = String(s); line.textContent = `Voting ends in ${s}.${host ? ' You are the host, so you can skip it and pick.' : ''}`; };
   tick(); clock = setInterval(tick, 200);
-  return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('div', { class: 'codeline' }, h('div', {}, h('h1', {}, 'Vote for a course'), h('p', {}, 'One vote each. Ties are settled at random.')), left),
+  return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('div', { class: 'codeline' }, h('div', {}, h('h1', {}, 'Vote for a course'), h('p', {}, `Race ${r.races + 1} of ${GP_RACES}. One vote each. Ties are settled at random.`)), left),
     coursePicker({ picked: r.vote!.votes[myId()] ?? null, votes, onpick: (c) => net!.vote(c), host: host ? (course) => net!.send({ t: 'course', course }) : undefined })))),
-  h('div', { class: 'bar' }, h('div', { class: 'in' }, line, host ? h('button', { type: 'button', class: 'big', 'data-f': 'back', onclick: () => net!.send({ t: 'room' }) }, 'Back to room') : null))];
+  h('div', { class: 'bar' }, h('div', { class: 'in' }, line, host ? h('button', { type: 'button', class: 'big', 'data-f': 'back', onclick: () => net!.send({ t: 'room' }) }, r.races ? 'End GP early' : 'Back to room') : null))];
 }
 
+const hostName = (r: RoomInfo) => r.members.find((m) => m.id === r.host)?.name ?? 'the host';
+const roomRows = (r: RoomInfo): ResultLine[] => r.results!.map((q, i) => ({ ...q, name: q.human ? q.name : shortName(q.driver), place: i + 1, me: q.member !== 0 && q.member === myId() }));
 function roomResults(r: RoomInfo): Node[] {
-  const host = isHost(), rows: ResultLine[] = r.results!.map((q, i) => ({ ...q, name: q.human ? q.name : shortName(q.driver), place: i + 1, me: q.member !== 0 && q.member === myId() }));
+  const host = isHost(), rows = roomRows(r);
   const s = startLabel(r.members.length, r.cfg);
-  return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(rows)), h('p', {}, `${r.course ? courseInfo(r.course).name + '. ' : ''}Race ${r.races} tonight.`), resultsTable(rows)))),
-    h('div', { class: 'bar' }, h('div', { class: 'in' }, host ? [h('span', {}, s.ok ? '' : s.why), h('button', { type: 'button', class: 'big', 'data-f': 'toroom', onclick: () => net!.send({ t: 'room' }) }, 'Back to room'), h('button', { type: 'button', class: 'go big', 'data-f': 'next', disabled: !s.ok, onclick: () => net!.send({ t: 'next' }) }, 'Next race')]
-      : h('span', {}, `Waiting for ${r.members.find((m) => m.id === r.host)?.name ?? 'the host'} to pick what is next.`)))];
+  return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' }, h('h1', {}, headline(rows)), h('p', {}, `${r.course ? courseInfo(r.course).name + '. ' : ''}Race ${r.races} of ${GP_RACES}.`), resultsTable(rows)))),
+    h('div', { class: 'bar' }, h('div', { class: 'in' }, host ? [h('span', {}, s.ok ? '' : s.why), h('button', { type: 'button', class: 'big', 'data-f': 'toroom', onclick: () => net!.send({ t: 'room' }) }, 'End GP early'), h('button', { type: 'button', class: 'go big', 'data-f': 'next', disabled: !s.ok, onclick: () => net!.send({ t: 'next' }) }, r.races === GP_RACES - 1 ? 'Final race' : 'Next race')]
+      : h('span', {}, `Waiting for ${hostName(r)} to pick what is next.`)))];
+}
+
+/** After the last race: who won the GP, then everyone goes back to the room. */
+function finalScreen(r: RoomInfo): Node[] {
+  const { rows, endsAt } = r.final!, w = rows[0], mine = w.member !== 0 && w.member === myId(), who = w.human ? w.name : shortName(w.driver);
+  const line = h('span'), tick = () => { line.textContent = `Back to the room in ${Math.max(0, Math.ceil((endsAt - (net?.now() ?? 0)) / 1000))}.`; };
+  tick(); clock = setInterval(tick, 200);
+  return [top(leaveBtn()), h('main', {}, h('section', { class: 'pale' }, h('div', { class: 'in' },
+    h('div', { class: 'champ' }, ride(w.driver, w.kart), h('div', {}, h('h1', {}, mine ? 'You win the GP!' : `${who} wins the GP!`), h('p', {}, `${w.points} points over ${GP_RACES} races.`))),
+    standingsTable(rows, myId()), h('h2', {}, `Race ${GP_RACES}: ${r.course ? courseInfo(r.course).name : ''}`), resultsTable(roomRows(r))))),
+  h('div', { class: 'bar' }, h('div', { class: 'in' }, line, isHost() ? h('button', { type: 'button', class: 'go big', 'data-f': 'toroom', onclick: () => net!.send({ t: 'room' }) }, 'Back to room') : null))];
 }
 
 // ---- go

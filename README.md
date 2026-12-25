@@ -32,7 +32,7 @@ It runs on Render's free plan as one web service. `render.yaml` holds all the se
 4. Type any Blueprint name, leave the branch on `main`, and press **Deploy Blueprint**.
 5. Wait a few minutes until the `flush-hour-gp` service says **Live**. Its address is at the top of its page, like `https://flush-hour-gp.onrender.com`.
 
-To put up a new version, push to `main` on GitHub. Render does the rest. Do it when nobody is playing: a new version closes every room, and points for the night are lost.
+To put up a new version, push to `main` on GitHub. Render does the rest. Do it when nobody is playing: a new version closes every room and ends any GP in progress.
 
 ## Share a room
 
@@ -40,6 +40,9 @@ To put up a new version, push to `main` on GitHub. Render does the rest. Do it w
 2. Press **Copy link** and paste it in Discord. It shows a picture and the room code.
 3. Everyone opens the link, types a name and presses **Join room**.
 4. The host picks the settings and presses **Start**. Everyone votes for a course.
+5. A GP is 4 races. After the last one the leaderboard shows who won, then everyone goes back to the room and the host can start a new GP.
+
+To ban an item, the host presses it under **Which items** in the room. It only counts for that room; a new room starts with every item on.
 
 If somebody drops out, a CPU drives their kart. Refreshing or reopening the link in the same tab gives it back. In a new tab they join as a new person. If the host leaves, the next person becomes host.
 

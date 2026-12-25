@@ -34,7 +34,15 @@
 - A CPU holds a throwable item until it has someone to hit.
 - CPUs speed up by at most 5% or slow down by at most 6%, depending on the nearest person.
 - Getting hit cancels your drift.
-- Only people get a running total for the night. CPUs show points for that race only.
+
+## GP (asked for after the first version)
+- A GP is 4 races. Then a leaderboard names the winner, and everyone goes back to the room after 30 seconds, or when the host presses the button. Points start again with the next GP, which replaces the running total for the night.
+- CPUs score too and can win. The same CPUs stay for all 4 races.
+- Level on points: more races won, then the better place in the last race.
+- If too few people are left during a vote, the GP waits at the last results, so a refresh doesn't lose it.
+- Solo is still single races.
+- Items can be switched off one by one in the room settings, solo too. Triples have their own switch. If everything for someone's place is off, the box gives another item that is still on.
+- Flight to Cancun is gone if you don't use it within 10 seconds of getting it. A counter shows the time left. CPUs have the same limit.
 
 ## Look
 - **Own font.** Pixelify Sans was hard to read at these sizes, so the headings use a font made from the lettering already in the art (`tools/make-font.py`).

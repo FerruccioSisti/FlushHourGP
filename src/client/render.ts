@@ -11,7 +11,6 @@ export const W = 384, H = 216;
 const F = 200, CAM_H = 48;
 const CAM = { near: 78, normal: 95, far: 122 };
 const ICON: Record<string, string> = { blast: 'hose' };
-const ROLL = ITEMS.map((i) => i.icon.replace('3', ''));
 
 export interface DrawOpts { hud: boolean; note?: string }
 
@@ -170,11 +169,12 @@ export class Renderer {
     text(c, fmt(k.fin || Math.max(0, v.time)), W - 8, 6, '#ffe48a', 1, 2);
     if (v.windowLeft !== null && !k.fin) text(c, `${Math.ceil(v.windowLeft)}s left`, W - 8, 20, '#ff8f7a', 1, 2);
     box(c, 174, 4, 36, 30, '#2b2a3a', '#ffffff');
-    const rolling = own && fx.roll > 0, it = rolling ? ROLL[((v.time + 60) * 14) % ROLL.length | 0] : k.item && (ICON[k.item] ?? k.item);
+    const rolling = own && fx.roll > 0, reel = rolling ? ITEMS.filter((i) => !v.banned.includes(i.id)) : [], it = reel.length ? reel[((v.time + 60) * 14) % reel.length | 0].icon.replace('3', '') : k.item && (ICON[k.item] ?? k.item);
     if (it) {
       const h = POS[it][3];
       spr(c, it, 192, h > 28 ? 33 : 30, h > 28 ? 0.8 : 1);
       if (!rolling && k.uses > 1) { c.fillStyle = INK; c.fillRect(212, 10, 20, 16); text(c, 'x' + k.uses, 215, 12, '#ffd23c'); }
+      if (!rolling && own && k.item === 'ticket' && fx.leaves > v.time) { const s = Math.ceil(fx.leaves - v.time); c.fillStyle = INK; c.fillRect(212, 10, 20, 16); text(c, s, 222, 12, s <= 3 ? '#ff8f7a' : '#ffd23c', 1, 1); }
     }
     this.minimap(v);
     const order = [...v.karts].sort((a, b) => a.rank - b.rank), st = order.length > 6 ? 18 : 21;

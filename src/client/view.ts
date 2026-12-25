@@ -1,4 +1,4 @@
-import type { CourseId, ItemId } from '../shared/data';
+import type { BoxItemId, CourseId, ItemId } from '../shared/data';
 import type { Input, Kart } from '../shared/kart';
 import type { BoltKind, SimEvent } from '../shared/sim';
 import { wrap, type Track } from '../shared/track';
@@ -14,6 +14,8 @@ export interface RaceView {
   readonly track: Track;
   readonly laps: number;
   readonly equal: boolean;
+  /** Items switched off for this race. */
+  readonly banned: BoxItemId[];
   readonly karts: Kart[];
   readonly poses: Pose[];
   readonly cars: CarView[];

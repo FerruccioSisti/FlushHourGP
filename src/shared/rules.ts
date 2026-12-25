@@ -1,4 +1,4 @@
-import { KARTS, driverInfo, type CourseId, type DriverId, type KartId } from './data';
+import { ITEMS, KARTS, driverInfo, type BoxItemId, type CourseId, type DriverId, type KartId } from './data';
 import { shuffle, type Rng } from './rng';
 
 export type CpuLevel = 'easy' | 'normal' | 'hard';
@@ -13,9 +13,19 @@ export interface RoomConfig {
   items: ItemMode;
   laps: LapSetting;
   equal: boolean;
+  /** Items the host has switched off, in the order of the item list. */
+  banned: BoxItemId[];
 }
+/** A change to the settings. Items are switched one at a time, so quick clicks can't undo each other. */
+export type ConfigPatch = Partial<Omit<RoomConfig, 'banned'>> & { item?: BoxItemId; on?: boolean };
 
-export const DEFAULT_CONFIG: RoomConfig = { fill: true, size: 8, cpu: 'normal', items: 'normal', laps: 'course', equal: false };
+export const DEFAULT_CONFIG: RoomConfig = { fill: true, size: 8, cpu: 'normal', items: 'normal', laps: 'course', equal: false, banned: [] };
+/** Seconds you can hold Flight to Cancun, once the item wheel has stopped, before it is gone. */
+export const SWAP_HOLD = 10;
+/** How long the item wheel spins. */
+export const WHEEL = 0.9;
+/** Races in a GP. Most points at the end wins. */
+export const GP_RACES = 4;
 export const MAX_PLAYERS = 8;
 export const CPU_LEVELS: CpuLevel[] = ['easy', 'normal', 'hard'];
 export const ITEM_MODES: ItemMode[] = ['off', 'rare', 'normal', 'chaos'];
@@ -25,7 +35,7 @@ export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 export const FINISH_WINDOW = 45;
 
 export function cleanConfig(base: RoomConfig, patch: unknown): RoomConfig {
-  const p = (patch && typeof patch === 'object' ? patch : {}) as Partial<RoomConfig>;
+  const p = (patch && typeof patch === 'object' ? patch : {}) as ConfigPatch & { banned?: unknown };
   const out = { ...base };
   if (typeof p.fill === 'boolean') out.fill = p.fill;
   if (typeof p.equal === 'boolean') out.equal = p.equal;
@@ -33,6 +43,9 @@ export function cleanConfig(base: RoomConfig, patch: unknown): RoomConfig {
   if (CPU_LEVELS.includes(p.cpu!)) out.cpu = p.cpu!;
   if (ITEM_MODES.includes(p.items!)) out.items = p.items!;
   if (LAP_CHOICES.includes(p.laps!)) out.laps = p.laps!;
+  const ban = new Set<unknown>(Array.isArray(p.banned) ? p.banned : base.banned);
+  if (typeof p.on === 'boolean') { if (p.on) ban.delete(p.item); else ban.add(p.item); }
+  out.banned = ITEMS.map((i) => i.id).filter((id) => ban.has(id));
   return out;
 }
 
@@ -63,8 +76,12 @@ export interface RaceSetup {
 
 export interface ResultRow { seat: number; name: string; driver: DriverId; kart: KartId; human: boolean; time: number | null; points: number }
 
-/** People first, then CPUs in drivers nobody picked, mostly in their own karts. */
-export function fillSeats(people: Seat[], free: DriverId[], cfg: RoomConfig, rng: Rng): Seat[] {
-  const spare = shuffle(free, rng), cpus = racerCount(people.length, cfg) - people.length;
-  return [...people, ...spare.slice(0, cpus).map((d): Seat => ({ driver: d, kart: rng() < 0.7 ? d : KARTS[Math.floor(rng() * KARTS.length)].id, name: driverInfo(d).name, human: false }))];
+/** One line of the GP leaderboard. member is 0 for CPUs and people who have left. */
+export interface StandingRow { name: string; driver: DriverId; kart: KartId; human: boolean; member: number; points: number; wins: number }
+
+/** People first, then CPUs from earlier in the GP, then new ones in drivers nobody picked, mostly in their own karts. */
+export function fillSeats(people: Seat[], free: DriverId[], cfg: RoomConfig, rng: Rng, earlier: Seat[] = []): Seat[] {
+  const cpus = racerCount(people.length, cfg) - people.length, stay = earlier.filter((s) => free.includes(s.driver)).slice(0, cpus);
+  const spare = shuffle(free.filter((d) => !stay.some((s) => s.driver === d)), rng);
+  return [...people, ...stay, ...spare.slice(0, cpus - stay.length).map((d): Seat => ({ driver: d, kart: rng() < 0.7 ? d : KARTS[Math.floor(rng() * KARTS.length)].id, name: driverInfo(d).name, human: false }))];
 }

@@ -75,10 +75,81 @@ describe('room', () => {
   it('points survive leaving and coming back', () => {
     const f = new Fake();
     f.race(2); f.play(60, [1, 2]);
-    const tok = f.last(1, 'hi').tok, pts = f.room.members[0].points;
+    const tok = f.last(1, 'hi').tok, pts = f.room.info().members[0].points;
     f.room.disconnect(1);
     f.say(5, { t: 'hi', v: PROTOCOL, name: 'P1', tok });
-    expect(f.room.members.find((m) => m.conn === 5)!.points).toBe(pts);
+    expect(pts).toBeGreaterThan(0);
+    expect(f.room.info().members.find((m) => m.id === f.last(5, 'hi').id)!.points).toBe(pts);
+  });
+  /** Plays the rest of a GP and returns the CPUs seen in each race. */
+  const gp = (f: Fake, clients: number[], first = true) => {
+    const cpus: string[] = [];
+    for (let race = first ? 0 : 1; race < 4; race++) {
+      if (race) { f.say(1, { t: 'next' }); f.say(1, { t: 'course', course: 'jackson' }); }
+      cpus.push(f.room.sim!.karts.filter((k) => !k.human).map((k) => k.driver + k.kart).join());
+      f.play(120, clients);
+    }
+    return cpus;
+  };
+  it('a GP is 4 races, then a leaderboard with a winner, then back to the room for a new one', () => {
+    const f = new Fake();
+    f.race(2, 1, true);
+    const cpus = gp(f, [1, 2]), r = f.last(2, 'room').r, rows = r.final!.rows;
+    expect(r.phase).toBe('final'); expect(r.races).toBe(4);
+    expect(new Set(cpus).size).toBe(1); // the same CPUs all the way through
+    expect(rows.length).toBe(8);
+    expect(rows.reduce((a, b) => a + b.points, 0)).toBe(4 * 58);
+    expect(rows.reduce((a, b) => a + b.wins, 0)).toBe(4);
+    expect(rows.map((q) => q.points)).toEqual(rows.map((q) => q.points).sort((a, b) => b - a));
+    expect(rows.filter((q) => q.human).map((q) => q.member).sort()).toEqual([1, 2]);
+    for (const q of r.results!) expect(q.total).toBe(rows.find((s) => s.driver === q.driver)!.points);
+    // No fifth race. Everyone goes back by themselves.
+    f.say(1, { t: 'next' }); expect(f.room.phase).toBe('final');
+    expect(f.timer).toBe(30_000);
+    f.room.timer();
+    const l = f.last(1, 'room').r;
+    expect(l.phase).toBe('lobby'); expect(l.races).toBe(0); expect(l.final).toBe(null); expect(l.members.map((m) => m.points)).toEqual([0, 0]);
+    f.say(1, { t: 'start' }); expect(f.room.phase).toBe('vote');
+  });
+  it('level on points: more wins is ahead, then the last race', () => {
+    const f = new Fake(); f.join(1);
+    const row = { driver: 'moe', kart: 'moe', human: true } as const, set = (o: object) => { (f.room as never as { scores: Map<string, object> }).scores = new Map(Object.entries(o)); };
+    const order = () => (f.room as never as { standings(): { name: string }[] }).standings().map((s) => s.name);
+    set({ a: { ...row, name: 'A', points: 30, wins: 1, last: 0 }, b: { ...row, name: 'B', points: 30, wins: 2, last: 1 }, c: { ...row, name: 'C', points: 31, wins: 0, last: 2 } });
+    expect(order()).toEqual(['C', 'B', 'A']);
+    set({ a: { ...row, name: 'A', points: 30, wins: 1, last: 1 }, b: { ...row, name: 'B', points: 30, wins: 1, last: 0 } });
+    expect(order()).toEqual(['B', 'A']);
+  });
+  it('someone refreshing during a vote does not lose the GP', () => {
+    const f = new Fake();
+    f.race(2); f.play(60, [1, 2]);
+    const tok = f.last(2, 'hi').tok, had = f.room.info().members[1].points;
+    f.say(1, { t: 'next' }); f.room.disconnect(2);
+    expect(f.room.phase).toBe('results'); expect(f.room.info().races).toBe(1); expect(f.timer).toBe(null);
+    f.say(7, { t: 'hi', v: PROTOCOL, name: 'P2', tok });
+    expect(f.room.info().members[1].points).toBe(had);
+    f.say(1, { t: 'next' }); expect(f.room.phase).toBe('vote');
+  });
+  it('leaving for good keeps your line on the leaderboard', () => {
+    const f = new Fake();
+    f.race(3); f.play(3, [1, 2, 3]);
+    f.say(3, { t: 'leave' });
+    f.play(120, [1, 2]);
+    gp(f, [1, 2], false);
+    const rows = f.last(1, 'room').r.final!.rows;
+    expect(rows.length).toBe(3);
+    expect(rows.find((q) => q.name === 'P3')).toMatchObject({ human: true, member: 0 });
+  });
+  it('items are switched off one at a time, by the host, in the room only', () => {
+    const f = new Fake(); f.join(2);
+    f.say(2, { t: 'cfg', c: { item: 'ticket', on: false } }); expect(f.room.cfg.banned).toEqual([]);
+    f.say(1, { t: 'cfg', c: { item: 'wifi', on: false } }); f.say(1, { t: 'cfg', c: { item: 'ticket', on: false } });
+    expect(f.last(2, 'room').r.cfg.banned).toEqual(['ticket', 'wifi']);
+    f.say(1, { t: 'cfg', c: { item: 'wifi', on: true } }); expect(f.room.cfg.banned).toEqual(['ticket']);
+    f.say(1, { t: 'cfg', c: { item: 'bogus' as never, on: false } }); expect(f.room.cfg.banned).toEqual(['ticket']);
+    f.say(1, { t: 'cfg', c: { fill: false } }); f.say(1, { t: 'start' }); f.say(1, { t: 'course', course: 'jackson' });
+    expect(f.room.sim!.setup.cfg.banned).toEqual(['ticket']); expect(f.last(2, 'race').r.banned).toEqual(['ticket']);
+    expect(new Fake().room.cfg.banned).toEqual([]);
   });
   it('8 players: the server tick averages well under 4 ms', () => {
     const f = new Fake();

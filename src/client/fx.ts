@@ -1,5 +1,6 @@
 import { shortName, type ItemId } from '../shared/data';
 import type { Kart } from '../shared/kart';
+import { SWAP_HOLD, WHEEL } from '../shared/rules';
 import type { SimEvent } from '../shared/sim';
 import { powerChord, sfx } from './audio';
 import type { RaceView } from './view';
@@ -14,6 +15,8 @@ export class Fx {
   parts: Particle[] = [];
   msg = ''; msgT = 0;
   shake = 0; flash = 0; fly = 0; black = 0; roll = 0;
+  /** Race time when your Flight to Cancun leaves without you. */
+  leaves = 0;
   /** Seconds left on the "internet cut out" sign for people who dropped. */
   gone: number[] = [];
   private lastCount = 9;
@@ -49,7 +52,8 @@ export class Fx {
         else if (e.by === me && me >= 0) { this.say(({ blast: 'You soaked ', crutch: 'You whacked ', kart: 'You flattened ' } as Record<string, string>)[e.w] ?? 'You bagged '); this.msg += nameOf(k!) + '!'; this.sound('good'); }
         break;
       case 'block': this.burst(at!, null, '#ffe99a'); if (mine) { this.say('Paw block!'); this.sound('good'); } break;
-      case 'item': if (mine) { this.roll = 0.9; this.sound('box'); } break;
+      case 'item': if (mine) { this.roll = WHEEL; this.leaves = e.it === 'ticket' ? e.t + WHEEL + SWAP_HOLD : 0; this.sound('box'); } break;
+      case 'gone': if (mine) { this.leaves = 0; this.say('Your flight left without you'); this.sound('off'); } break;
       case 'nope': if (mine && e.why !== 'busy') this.say(e.why === 'first' ? 'You are already in first' : 'Nobody to use it on'); break;
       case 'use': this.used(e, v); break;
       case 'boost': if (mine) this.boostSound(k!); break;

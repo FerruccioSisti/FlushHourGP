@@ -1,5 +1,5 @@
 import { COURSES, DRIVERS, ITEMS, KARTS, driverInfo, kartInfo, shortName, type CourseId, type DriverId, type KartId } from '../shared/data';
-import { CPU_LEVELS, ITEM_MODES, type RoomConfig } from '../shared/rules';
+import { CPU_LEVELS, ITEM_MODES, type ConfigPatch, type RoomConfig, type StandingRow } from '../shared/rules';
 import { canvas, side } from './assets';
 import { sfx } from './audio';
 import { art, choice, h, pic } from './dom';
@@ -26,15 +26,26 @@ export const rideLine = (d: DriverId, k: KartId, equal: boolean) =>
   h('div', { class: 'ride' }, ride(d, k), h('div', {}, h('h3', {}, `${driverInfo(d).name} in ${kartInfo(k).name}`), h('p', {}, equal ? 'Equal karts is on. Same stats for everyone, so kart choice is just looks.' : kartInfo(k).perk)));
 
 /** Host settings. Everyone sees them, only the host can press them. */
-export function configPanel(cfg: RoomConfig, solo: boolean, set: ((c: Partial<RoomConfig>) => void) | null) {
-  const on = <K extends keyof RoomConfig>(k: K) => (set ? (v: RoomConfig[K]) => set({ [k]: v } as Partial<RoomConfig>) : null);
-  return h('div', { class: 'cfg' },
+export function configPanel(cfg: RoomConfig, solo: boolean, set: ((c: ConfigPatch) => void) | null) {
+  const on = <K extends Exclude<keyof RoomConfig, 'banned'>>(k: K) => (set ? (v: RoomConfig[K]) => set({ [k]: v } as ConfigPatch) : null);
+  return [h('div', { class: 'cfg' },
     solo ? null : choice('Empty spots', [[true, 'Fill with CPUs'], [false, 'Players only']], cfg.fill, on('fill'), 'fill'),
     choice('Race size', [2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)] as [number, string]), cfg.fill ? cfg.size : -1, cfg.fill ? on('size') : null, 'size'),
     choice('CPU difficulty', CPU_LEVELS.map((c) => [c, cap(c)] as [typeof c, string]), cfg.cpu, on('cpu'), 'cpu'),
     choice('Items', ITEM_MODES.map((c) => [c, cap(c)] as [typeof c, string]), cfg.items, on('items'), 'items'),
     choice('Laps', [['course', 'Course default'], [1, '1'], [3, '3'], [5, '5'], [7, '7']] as [RoomConfig['laps'], string][], cfg.laps, on('laps'), 'laps'),
-    choice('Equal karts', [[false, 'Off'], [true, 'On']], cfg.equal, on('equal'), 'equal'));
+    choice('Equal karts', [[false, 'Off'], [true, 'On']], cfg.equal, on('equal'), 'equal')), itemSwitches(cfg, set)];
+}
+
+/** One switch per item. Lit up means it can come out of the boxes. */
+function itemSwitches(cfg: RoomConfig, set: ((c: ConfigPatch) => void) | null) {
+  const none = cfg.items === 'off', off = cfg.banned.length;
+  return h('div', { class: 'switches', role: 'group', 'aria-label': 'Which items' }, h('span', { class: 'lab' }, 'Which items'),
+    h('p', {}, none ? 'Items are off, so none of these will show up.' : `${off ? `${off} switched off.` : 'All of them are on.'}${set ? ' Press an item to switch it on or off.' : ''}`),
+    h('div', {}, ITEMS.map((i) => {
+      const on = !cfg.banned.includes(i.id);
+      return h('button', { type: 'button', 'data-f': 'item:' + i.id, 'aria-pressed': String(on), disabled: !set || none, title: i.desc, onclick: () => { sfx('click'); set!({ item: i.id, on: !on }); } }, h('span', { class: 'ic' }, pic(i.icon)), h('b', {}, i.name), on ? null : h('i', {}, 'Off'));
+    })));
 }
 
 const maps = new Map<CourseId, HTMLCanvasElement>();
@@ -57,12 +68,21 @@ export function coursePicker(o: { picked?: CourseId | null; onpick?: (c: CourseI
 }
 
 export interface ResultLine { place: number; driver: DriverId; kart: KartId; name: string; me: boolean; human: boolean; time: number | null; points: number; total: number | null }
-export function resultsTable(rows: ResultLine[]) {
+export function resultsTable(rows: ResultLine[], total = 'GP total') {
   return h('table', { class: 'results' },
-    h('thead', {}, h('tr', {}, h('th', { colspan: 2 }, 'Place'), h('th', {}, 'Racer'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num' }, 'Points'), h('th', { class: 'num' }, 'Tonight'))),
+    h('thead', {}, h('tr', {}, h('th', { colspan: 2 }, 'Place'), h('th', {}, 'Racer'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num' }, 'Points'), h('th', { class: 'num' }, total))),
     h('tbody', {}, rows.map((r) => h('tr', { class: r.me ? 'me' : '' },
       h('td', { class: 'pl' }, String(r.place)), h('td', { class: 'fc' }, pic('h_' + r.driver)), h('td', { class: 'nm' }, h('b', {}, r.name), h('span', {}, r.human ? (r.name === shortName(r.driver) ? 'Player' : shortName(r.driver)) : 'CPU')),
       h('td', { class: 'num' }, r.time === null ? 'No finish' : fmt(r.time)), h('td', { class: 'num' }, '+' + r.points), h('td', { class: 'num' }, r.total === null ? '' : String(r.total))))));
+}
+
+/** The GP leaderboard, winner first. */
+export function standingsTable(rows: StandingRow[], me: number) {
+  return h('table', { class: 'results standings' },
+    h('thead', {}, h('tr', {}, h('th', { colspan: 2 }, 'Place'), h('th', {}, 'Racer'), h('th', { class: 'num' }, 'Races won'), h('th', { class: 'num' }, 'Points'))),
+    h('tbody', {}, rows.map((r, i) => h('tr', { class: r.member && r.member === me ? 'me' : '' },
+      h('td', { class: 'pl' }, String(i + 1)), h('td', { class: 'fc' }, pic('h_' + r.driver)), h('td', { class: 'nm' }, h('b', {}, r.human ? r.name : shortName(r.driver)), h('span', {}, r.human ? shortName(r.driver) : 'CPU')),
+      h('td', { class: 'num' }, String(r.wins)), h('td', { class: 'num' }, String(r.points))))));
 }
 
 export function itemList() {

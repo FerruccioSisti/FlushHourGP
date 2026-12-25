@@ -15,7 +15,7 @@ export interface Kart {
   x: number; y: number; a: number; v: number; off: number; prog: number;
   lap: number; cp: number; rank: number;
   spin: number; boost: number; gold: number; vape: number; hair: number; blind: number; cut: number; hitT: number;
-  cd: number; roll: number; item: ItemId | null; uses: number; iT: number;
+  cd: number; roll: number; hold: number; item: ItemId | null; uses: number; iT: number;
   sk: number; lane: number; drift: number; dT: number; steer: number;
   fin: number; place: number; shL: number;
   /** Goes up every time the server moves this kart. Positions from an older number are ignored. */
@@ -27,7 +27,7 @@ export interface Kart {
 export function makeKart(i: number, driver: DriverId, kart: KartId, name: string, human: boolean): Kart {
   return {
     i, driver, kart, name, human, here: human, ctrl: 'cpu', x: 0, y: 0, a: 0, v: 0, off: 0, prog: 0, lap: 0, cp: -1, rank: i + 1,
-    spin: 0, boost: 0, gold: 0, vape: 0, hair: 0, blind: 0, cut: 0, hitT: 0, cd: 0, roll: 0, item: null, uses: 1, iT: 5,
+    spin: 0, boost: 0, gold: 0, vape: 0, hair: 0, blind: 0, cut: 0, hitT: 0, cd: 0, roll: 0, hold: 0, item: null, uses: 1, iT: 5,
     sk: 1, lane: 0, drift: 0, dT: 0, steer: 0, fin: 0, place: 0, shL: -1, ep: 0, ack: 0,
   };
 }
@@ -55,7 +55,7 @@ export const isSafe = (k: Kart) => k.gold > 0 || k.vape > 0;
 /** True while the sim steers this kart, even if a human owns it. */
 export const isAuto = (k: Kart) => k.ctrl === 'cpu' || k.cut > 0 || k.vape > 0 || k.fin > 0;
 
-const TIMERS = ['spin', 'boost', 'gold', 'cut', 'hitT', 'hair', 'blind', 'cd', 'vape', 'roll'] as const;
+const TIMERS = ['spin', 'boost', 'gold', 'cut', 'hitT', 'hair', 'blind', 'cd', 'vape', 'roll', 'hold'] as const;
 export function tickTimers(k: Kart, dt: number) {
   for (const q of TIMERS) if (k[q] > 0) k[q] = Math.max(0, k[q] - dt);
 }
